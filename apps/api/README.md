@@ -7,7 +7,16 @@ almacenes. Contrato: `docs/03-api.md`; el contrato ejecutable es [`openapi.json`
 Stack (docs/02, ADR-002): Python 3.13+ (probado en 3.14), FastAPI con endpoints **sincronos**, SQLAlchemy 2
 (sincrono, psycopg 3), Alembic, Pydantic v2, structlog, Argon2id (`argon2-cffi`). Todo gratuito y de codigo abierto.
 
-## Puesta en marcha (desarrollo, sin Docker)
+## Puesta en marcha en un comando (desarrollo, sin Docker)
+
+```bash
+tools/dev.sh            # BD (PGlite persistente en tools/dev-db/.pglite-data) -> migraciones -> seed -> API en :8000
+tools/dev.sh status | logs | stop
+```
+
+Logs en `tools/dev-db/db.log` y `api.log`. El servidor PGlite lleva delante un proxy que encola conexiones y
+reconexiones (PGlite atiende una a la vez) y descarta lo que no sea protocolo Postgres. Con `DB_POOL_SIZE=0` la API
+no retiene conexiones. Paso a paso manual:
 
 ```bash
 # 1. PostgreSQL de desarrollo (PGlite, ver tools/dev-db/README.md). En otra terminal:

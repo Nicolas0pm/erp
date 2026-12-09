@@ -16,6 +16,7 @@ from sqlalchemy.orm import (
     mapped_column,
     sessionmaker,
 )
+from sqlalchemy.pool import NullPool
 
 from erp.config import get_settings
 from erp.shared.ids import uuid7
@@ -76,9 +77,12 @@ _factory: sessionmaker[Session] | None = None
 
 def make_engine(url: str | None = None, **kw: Any) -> Engine:
     s = get_settings()
-    kw.setdefault("pool_size", s.db_pool_size)
-    kw.setdefault("max_overflow", s.db_max_overflow)
-    kw.setdefault("pool_pre_ping", True)
+    if s.db_pool_size == 0:
+        kw.setdefault("poolclass", NullPool)  # desarrollo con PGlite: no se retiene ninguna conexion
+    else:
+        kw.setdefault("pool_size", s.db_pool_size)
+        kw.setdefault("max_overflow", s.db_max_overflow)
+        kw.setdefault("pool_pre_ping", True)
     # prepare_threshold=None: compatible con PgBouncer en modo transaccion (Neon) y con PGlite.
     kw.setdefault("connect_args", {"prepare_threshold": None})
     return create_engine(url or s.database_url, **kw)

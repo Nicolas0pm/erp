@@ -5,7 +5,8 @@
   "description": "PostgreSQL 17 en WASM (PGlite) expuesto por socket para desarrollo y tests",
   "type": "module",
   "scripts": {
-    "start": "node server.mjs"
+    "start": "node server.mjs",
+    "dev": "../dev.sh start"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

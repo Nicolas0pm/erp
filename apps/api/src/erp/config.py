@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+psycopg://postgres:dev@127.0.0.1:5433/postgres"
     database_url_direct: str | None = None
-    db_pool_size: int = Field(5, ge=1, le=50)
+    db_pool_size: int = Field(5, ge=0, le=50)  # 0 = sin pool (NullPool)
     db_max_overflow: int = Field(5, ge=0, le=50)
 
     secret_key: str = _DEV_SECRET
