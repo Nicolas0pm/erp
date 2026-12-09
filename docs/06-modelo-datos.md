@@ -2494,24 +2494,25 @@ Prevalece `04-decisiones.md`; donde las decisiones no dicen nada, se ha seguido 
 | 16 | RC-13 (revisión de coherencia): el seed difería de la matriz de `01` en 7 puntos. | **Resuelta (decisión del usuario 2026-12-08)**: se mantienen Almacén, `view_cost`, cobros (Ventas)/pagos (Compras) y aprobación de ajustes por el Gerente (la matriz se ajusta a ellos). El seed añade `inventory.warehouse.view` a Ventas (crear pedido exige elegir almacén), el permiso `core.user.export` (solo Admin, por `%`) y confirma `reporting.dashboard.view` en todos los roles salvo Empleado (en la matriz de `01` §3 Empleado tiene "—"; se retira el permiso que el seed le daba, así que el rol Empleado queda sin permisos hasta F3). |
 | 17 | RC-16: `MeOut.session.expires_at` ambiguo (absoluta o por inactividad). | **Resuelta sin cambio de esquema**: `sessions.expires_at` ya es la caducidad por inactividad (se renueva con `last_seen_at`) y `absolute_expires_at` el tope de 12 h. La API expone `idle_expires_at = expires_at`. Solo se ha documentado en §4 y en un comentario de `schema.sql`. |
 | 18 | RC-39: el seed nombraba el rol "Almacen" sin tilde. | **Resuelta**: el rol se llama "Almacén" (solo nombre visible; ningún código ni `checks.sql` lo usaba como clave). Los nombres de demostración restantes (usuarios, almacenes) siguen sin tilde a propósito (ASCII). La errata `03-app-login.sql` → `.sh` ya estaba corregida. |
+| 19 | **Validación real (PGlite, 2026-12-08)**: `checks.sql` §6.6 esperaba `ERP11` al borrar una factura confirmada, pero el trigger `trg_no_delete_numbered` (`ERP12`) se ejecuta antes que `trg_sales_invoices_guard` (`ERP11`) por orden alfabético de nombre. El borrado sí se rechaza, pero con otro código: la prueba fallaba con un error no capturado. | **Corregido en `db/checks.sql`** (línea 190): la prueba acepta `ERP11` o `ERP12` (cualquiera de las dos defensas rechaza el borrado). El esquema no cambia. |
+| 20 | `03-api.md` §2.4 define `TaxIn`/`TaxOut` con `code`, pero la tabla `taxes` no tiene esa columna (la unicidad es `(company_id, scope, name, valid_from)`). | La API implementada **omite `code`** en impuestos (el contrato real es el OpenAPI). Hay que decidir si se añade la columna `taxes.code` (migración nueva) o se retira de `03`. |
+| 21 | `03-api.md` §2.2 `PUT /products/{id}/image` necesita almacenamiento de ficheros; `products` solo tiene `image_url text` y el MVP no define almacén de objetos (F2: `STORAGE_BACKEND`). | **No implementado** en la Fase A (la imagen se pospone a F2). `ProductOut.image_url` queda a `null`. |
+| 22 | El resto del esquema (`schema.sql`) arrancó sin ningún error de sintaxis ni de ejecución en PGlite (PostgreSQL 17/19-dev en WASM): 259 sentencias de esquema, 146 de semilla y 15 bloques de `checks.sql`. Salvo la errata 19 no hubo que corregir nada. | Resultado de `checks.sql`: **43 `OK:` y 0 `FAIL`**, 64 tablas, 7 particiones de auditoría, vistas de integridad a 0, kardex del portátil con coste medio 528,823529 y saldo 17, antigüedad `C-00001 = 2399.0200` y `C-00002 = 580.8000`. |
 
 ## 13. Validación del SQL y trabajo pendiente
 
-**Estado: no ejecutado.** El entorno donde se ha diseñado no tenía `docker` ni `psql`/PostgreSQL instalados, y se descartó descargar y ejecutar un binario externo de PostgreSQL sin consentimiento explícito. Por tanto `schema.sql`, `seed.sql` y `checks.sql` están **revisados a mano pero sin ejecutar**; puede haber erratas de sintaxis. Para validarlos:
+**Estado: validado con PostgreSQL real en WASM (PGlite), 2026-12-08.** No hay Docker ni `psql` en el entorno de desarrollo, así que se validó con `tools/dev-db` (PGlite 0.6.3 con `pg_trgm` y `btree_gist`, expuesto por socket) y su ejecutor de SQL `tools/dev-db/apply_sql.py`, que emula lo que usan los scripts de `psql` (`\gset`, `\echo`, `\set`; ejecuta sentencia a sentencia y lista todos los errores):
 
 ```bash
-cd db
-docker compose up -d                       # crea la BD, aplica 01-schema.sql, 02-seed.sql y 03-app-login.sh
-docker compose logs postgres | tail -n 30  # sin 'ERROR'
-docker compose exec -T postgres psql -U erp_owner -d erp -f - < checks.sql
-docker compose down -v                     # elimina contenedor y volumen al terminar
+cd tools/dev-db && npm install && node server.mjs --port 5433 &     # PostgreSQL en memoria
+apps/api/.venv/bin/python tools/dev-db/apply_sql.py db/schema.sql db/seed.sql db/checks.sql
 ```
 
-Salida esperada de `checks.sql`: 64 tablas (no se cuentan las particiones de `audit_log`; `particiones_audit` = 7 si se ejecuta en dic-2026: `2026_10` a `2027_03` más `audit_log_default`), 43 notificaciones `OK:` (ninguna `FAIL`; 19 nuevas por RC-11/13/16/39), vistas de integridad en 0, kardex del portátil con `avg_cost_after = 528.823529` y saldo final 17, aging con `C-00001 = 2399.02` y `C-00002 = 580.80`.
+Resultado: esquema y semilla sin errores; `checks.sql` con **43 notificaciones `OK:`, 0 `FAIL`** (la única corrección fue la errata 19 de §12). Se comprobó también, con `SET ROLE erp_app`, que los privilegios del rol de aplicación se comportan como se espera (sin `UPDATE`/`DELETE`/`TRUNCATE` sobre `audit_log` ni `stock_moves`). **Límites de PGlite**: solo admite una conexión simultánea (las pruebas de concurrencia real con `FOR UPDATE` requieren PostgreSQL de verdad: `TEST_DATABASE_URL`), no hay autenticación (solo escucha en 127.0.0.1) y se identifica como PostgreSQL 19-dev (compatible con 17 para lo que usa el esquema). Aún no se han ejecutado en un PostgreSQL 17 "de producción" (Docker/Neon).
 
 Pendiente:
-1. Ejecutar la validación anterior y corregir lo que aparezca.
+1. Repetir la validación contra PostgreSQL 17 real (`db/docker-compose.yml` o Neon) cuando haya Docker.
 2. Medir los planes de §6 con `EXPLAIN (ANALYZE, BUFFERS)` sobre un generador sintético a volumen S-05 y ajustar índices (incluida la decisión de `btree_gin`).
 3. Confirmar las decisiones de §12 (1, 2 y 14 en especial).
-4. Escribir las migraciones Alembic (§9) y el test que compara `pg_dump --schema-only`.
+4. Hecho en parte: la migración Alembic `0001` (núcleo + maestros + almacenes + ajustes) existe en `apps/api/migrations/` y reutiliza sin cambios los bloques de `schema.sql`. Falta el test que compara `pg_dump --schema-only` de una BD migrada con una creada desde `schema.sql` (requiere `pg_dump`) y las migraciones de S3 a S6.
 5. Revisar los límites actuales de Neon (almacenamiento, ventana de restauración, extensiones `pg_trgm`/`btree_gist`) antes de desplegar.

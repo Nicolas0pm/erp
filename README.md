@@ -1,10 +1,10 @@
 # ERP para PyME
 
-> Estado: BORRADOR — fase de planificación. No hay código de aplicación todavía.
+> Estado: BORRADOR — planificación completa; backend de la fase A (núcleo y maestros) construido.
 
 ERP web, en español, para una PyME de comercio y distribución: ventas, compras, inventario y, en fases posteriores, contabilidad, tesorería, RRHH y CRM. Restricción del usuario: todo debe ser gratuito (código abierto o plan gratuito; ADR-025).
 
-Este repositorio contiene solo la documentación de planificación, un esquema de base de datos y un prototipo de interfaz. Los documentos están en borrador y pendientes de revisión del usuario; hasta que se aprueben, no debe construirse nada sobre ellos.
+Este repositorio contiene la documentación de planificación, el esquema de base de datos, un prototipo de interfaz y el backend de la fase A (`apps/api`). Los documentos siguen en borrador y pendientes de revisión del usuario.
 
 ## Estado
 
@@ -12,8 +12,9 @@ Este repositorio contiene solo la documentación de planificación, un esquema d
 |---|---|
 | Requisitos, arquitectura, API, decisiones, plan, modelo de datos y diseño | Borrador (v0.1, 2026-12-08) |
 | Revisión de coherencia entre documentos | Hecha: 39 puntos, 29 bloquean el MVP (`docs/08-revision-coherencia.md`). Decisiones del grupo A tomadas el 2026-12-08 (§5bis) y trasladadas a 01-05; los documentos siguen en borrador hasta que el usuario los apruebe |
-| SQL (`db/schema.sql`, `db/seed.sql`, `db/checks.sql`) | Revisado a mano. **No se ha ejecutado nunca** (RC-10 pendiente); puede tener erratas |
-| Backend, frontend, CI y despliegue | No iniciados (ver plan, sprints S0 a S7) |
+| SQL (`db/schema.sql`, `db/seed.sql`, `db/checks.sql`) | **Validado con PostgreSQL real en WASM (PGlite, `tools/dev-db`)**: sin errores, `checks.sql` 43 `OK:` y 0 `FAIL` (una errata corregida en `checks.sql`, `docs/06` §12). Pendiente repetirlo en PostgreSQL 17 con Docker |
+| Backend (`apps/api`) | **Fase A hecha**: nucleo (auth, RBAC, empresa, series, auditoria) y maestros, con tests contra PostgreSQL real. Ver `apps/api/README.md`. Faltan inventario, ventas, compras y tesoreria (S3 a S6) |
+| Frontend, CI y despliegue | En curso (frontend) / no iniciados (CI, despliegue) |
 
 ## Documentos
 
@@ -55,11 +56,22 @@ xdg-open design/prototipo.html
 
 O abre el archivo con el navegador. Muestra el shell, el dashboard y el editor de factura. `Ctrl+K` abre una paleta de ejemplo y hay conmutadores de tema claro/oscuro y de densidad. Usa datos ficticios y no llama a ninguna API.
 
-## Levantar y validar la base de datos
+## Base de datos de desarrollo sin Docker (PGlite)
+
+`tools/dev-db` arranca PostgreSQL real en WASM con `pg_trgm` y `btree_gist` (ver `tools/dev-db/README.md`):
+
+```bash
+cd tools/dev-db && npm install && node server.mjs            # 127.0.0.1:5433
+apps/api/.venv/bin/python tools/dev-db/apply_sql.py db/schema.sql db/seed.sql db/checks.sql   # validar el SQL de referencia
+```
+
+La API (`apps/api`) se levanta con Alembic + `seed-dev`; instrucciones en `apps/api/README.md`.
+
+## Levantar y validar la base de datos con Docker
 
 Requisitos: Docker con Compose.
 
-**El SQL no se ha ejecutado nunca.** Quien lo ejecute primero debe esperar errores de sintaxis y anotarlos. Tampoco se pudo probar este README en el entorno donde se redactó (sin Docker ni `psql`).
+El SQL se ha validado con PGlite (ver arriba); esta ruta con Docker aún no se ha probado (el entorno de desarrollo no tiene Docker ni `psql`).
 
 ```bash
 cd db
@@ -78,12 +90,12 @@ Notas:
 
 ## Variables de entorno
 
-Todavía no hay `.env.example`. Las variables previstas del backend están en `docs/02-arquitectura.md` §11.3. Para la base de datos local solo se usan `POSTGRES_PASSWORD` y `ERP_APP_PASSWORD` (opcionales).
+El backend tiene su `.env.example` en `apps/api/.env.example` (variables de `docs/02-arquitectura.md` §11.3). Para la base de datos local solo se usan `POSTGRES_PASSWORD` y `ERP_APP_PASSWORD` (opcionales).
 
 ## Siguientes pasos
 
 1. Hecho: decisiones del grupo A (`docs/08-revision-coherencia.md` §5bis) trasladadas a los documentos 01 a 05. Quedan los grupos B y C.
-2. Ejecutar la validación del SQL (arriba) y corregir lo que falle.
+2. Hecho: validación del SQL con PGlite. Pendiente repetirla con PostgreSQL 17 (Docker).
 3. Revisar y aprobar los documentos (`APROBADO — <fecha>`).
 4. Escribir los criterios de aceptación (Dado/Cuando/Entonces) de Núcleo y Maestros (tareas S0.10 y S1.12 del plan).
 5. Empezar el sprint S0 del plan (`docs/05-plan-desarrollo.md`): sistema de diseño, monorepo, CI, base del backend y del frontend, y despliegue de prueba.

@@ -1,0 +1,72 @@
+{
+  "common": {
+    "active": "Activo", "status": "Estado", "activate": "Activar", "deactivate": "Desactivar", "deactivateTitle": "Desactivar «{{name}}»", "deleteTitle": "Eliminar «{{name}}»"
+  },
+  "partners": {
+    "customers": {
+      "title": "Clientes", "new": "Nuevo cliente", "single": "cliente", "empty": "Aún no hay clientes", "createFirst": "Crear el primer cliente",
+      "inactiveText": "Cliente inactivo: no aparece en los selectores de nuevos documentos."
+    },
+    "suppliers": {
+      "title": "Proveedores", "new": "Nuevo proveedor", "single": "proveedor", "empty": "Aún no hay proveedores", "createFirst": "Crear el primer proveedor",
+      "inactiveText": "Proveedor inactivo: no aparece en los selectores de nuevos documentos."
+    },
+    "emptyHint": "Crea el primero para empezar.", "searchPlaceholder": "Buscar por nombre, código o NIF…", "code": "Código", "codeHint": "Se autogenera si se deja vacío",
+    "name": "Nombre / razón social", "legalName": "Razón social", "tradeName": "Nombre comercial", "taxId": "NIF / ID fiscal", "city": "Ciudad", "email": "Correo", "phone": "Teléfono", "web": "Web", "notes": "Notas",
+    "sections": "Secciones de la ficha", "tabHasErrors": "Esta pestaña tiene errores",
+    "tabs": { "general": "Datos generales", "addresses": "Direcciones", "contacts": "Contactos", "conditions": "Condiciones" },
+    "addressN": "Dirección {{n}}", "removeAddress": "Eliminar dirección {{n}}", "addAddress": "Añadir dirección", "addrType": "Tipo", "addrLabel": "Etiqueta", "billing": "Fiscal", "delivery": "Entrega", "principal": "Principal",
+    "contactN": "Contacto {{n}}", "removeContact": "Eliminar contacto {{n}}", "addContact": "Añadir contacto", "noContacts": "Sin contactos", "contactName": "Nombre", "contactRole": "Cargo", "primaryContact": "Contacto principal",
+    "banks": "Datos bancarios", "bankN": "Cuenta {{n}}", "removeBank": "Eliminar cuenta {{n}}", "addBank": "Añadir cuenta", "holder": "Titular",
+    "paymentTerm": "Condición de pago", "paymentMethod": "Método de pago", "creditLimit": "Límite de crédito",
+    "dupTaxId": "Ya existe otro tercero con este NIF", "savedWithDup": "Guardado. Atención: el NIF coincide con otro tercero.", "both": "Cliente y proveedor",
+    "enable_customers": "Habilitar como cliente", "enable_suppliers": "Habilitar como proveedor", "enabledOther": "Ahora también es {{other}}",
+    "inactiveTitle": "Registro inactivo", "reactivate": "Reactivar", "deleteMessage": "Se eliminará el registro. No se puede deshacer.", "hasDeps": "No se puede eliminar",
+    "hasDepsMessage": "Tiene documentos asociados. ¿Quieres desactivarlo en su lugar?", "deactivateMessage": "No aparecerá en los selectores de nuevos documentos. Podrás reactivarlo."
+  },
+  "products": {
+    "title": "Productos", "new": "Nuevo producto", "empty": "Aún no hay productos", "emptyHint": "Crea el primero para empezar.", "createFirst": "Crear el primer producto",
+    "searchPlaceholder": "Buscar por SKU, nombre o código de barras…", "sku": "SKU", "name": "Producto", "description": "Descripción", "type": "Tipo", "category": "Categoría", "uom": "Ud.",
+    "baseUom": "Unidad base", "purchaseUom": "Unidad de compra", "barcode": "Código de barras", "notes": "Notas", "salePrice": "Precio de venta", "standardCost": "Coste estándar inicial",
+    "costHint": "Solo se usa si no hay stock.", "saleTaxes": "Impuestos de venta", "purchaseTaxes": "Impuestos de compra", "sections": "Secciones del producto", "tabHasErrors": "Esta pestaña tiene errores",
+    "types": { "storable": "Almacenable", "consumable": "Consumible", "service": "Servicio" },
+    "tabs": { "general": "General", "prices": "Precios e impuestos", "stock": "Stock", "image": "Imagen" },
+    "locked": "Bloqueado: hay movimientos de stock", "stock": { "on_hand": "En mano", "reserved": "Reservado", "available": "Disponible", "incoming": "Por recibir", "avgCost": "Coste medio", "none": "Sin datos de stock" },
+    "imageAlt": "Imagen de {{name}}", "noImage": "Sin imagen", "imageChange": "Cambiar imagen", "imageHint": "PNG, JPEG o WebP, máximo 1 MB.", "imageType": "Formato no admitido. Usa PNG, JPEG o WebP.",
+    "imageSize": "La imagen supera 1 MB.", "imageSaved": "Imagen actualizada", "inactiveText": "Producto inactivo: no aparece en los selectores de nuevos documentos.",
+    "deleteMessage": "Se eliminará el producto. No se puede deshacer.", "hasDeps": "No se puede eliminar", "hasDepsMessage": "Tiene documentos o movimientos. ¿Quieres desactivarlo en su lugar?",
+    "deactivateMessage": "No aparecerá en los selectores de nuevos documentos. Podrás reactivarlo."
+  },
+  "categories": {
+    "title": "Categorías", "description": "Árbol de categorías de producto. Usa «Añadir subcategoría» en el menú de la fila.", "new": "Nueva categoría", "name": "Nombre", "path": "Ruta", "parent": "Categoría padre",
+    "parentHint": "Vacío = categoría raíz", "addChild": "Añadir subcategoría", "deleteTitle": "Eliminar «{{name}}»", "deleteMessage": "Solo se puede eliminar si no tiene subcategorías ni productos."
+  },
+  "uoms": {
+    "title": "Unidades de medida", "description": "Cada unidad pertenece a una categoría con una unidad de referencia (ratio 1).", "new": "Nueva unidad", "newCategory": "Nueva categoría de unidades",
+    "code": "Código", "name": "Nombre", "category": "Categoría", "ratio": "Ratio", "ratioHint": "Unidades de referencia que contiene", "rounding": "Redondeo", "roundingHint": "Decimales o paso mínimo",
+    "reference": "Referencia", "categoryName": "Nombre de la categoría", "refCode": "Código de la unidad de referencia", "refName": "Nombre de la unidad de referencia", "deleteMessage": "Solo se puede eliminar si no se ha usado."
+  },
+  "taxes": {
+    "title": "Impuestos", "description": "La tasa no se cambia si el impuesto ya se ha usado: crea otro con otra vigencia.", "new": "Nuevo impuesto", "name": "Nombre", "code": "Código", "rate": "Tasa (%)",
+    "scope": "Ámbito", "sale": "Venta", "purchase": "Compra", "validity": "Vigencia", "validFrom": "Válido desde", "validTo": "Válido hasta", "ledger": "Cuenta contable", "rateLocked": "Bloqueada si el impuesto ya se ha usado",
+    "deactivateMessage": "No se ofrecerá en nuevos documentos; los existentes no cambian."
+  },
+  "currencies": {
+    "title": "Monedas y tipos de cambio", "description": "Habilita las monedas disponibles. En esta fase solo se opera en la moneda base.", "code": "Código", "name": "Nombre", "symbol": "Símbolo", "decimals": "Decimales",
+    "enabled": "Habilitada", "enableFor": "Habilitar {{code}}", "base": "Base", "baseLocked": "La moneda base no se puede deshabilitar", "ratesTitle": "Tipos de cambio de {{code}}",
+    "noRates": "Aún no hay tipos de cambio", "newRate": "Nuevo tipo de cambio", "date": "Fecha", "rate": "Tipo", "rateLabel": "Unidades de moneda base por 1 {{code}}", "rateHint": "Tipo vigente desde esa fecha"
+  },
+  "terms": {
+    "pageTitle": "Condiciones y métodos de pago", "title": "Condiciones de pago", "new": "Nueva condición", "name": "Nombre", "lines": "Vencimientos", "percent": "Porcentaje (%)", "days": "Días",
+    "endOfMonth": "Fin de mes", "addLine": "Añadir vencimiento", "removeLine": "Eliminar vencimiento {{n}}", "total": "Total: {{total}} %", "daysShort": "d", "eomShort": "(fin de mes)",
+    "deleteMessage": "Solo se puede eliminar si ningún tercero la usa."
+  },
+  "methods": {
+    "title": "Métodos de pago", "new": "Nuevo método", "name": "Nombre", "code": "Código", "kind": "Tipo", "deleteMessage": "Solo se puede eliminar si no se ha usado.",
+    "kinds": { "cash": "Efectivo", "transfer": "Transferencia", "card": "Tarjeta", "promissory_note": "Pagaré", "other": "Otro" }
+  },
+  "warehouses": {
+    "title": "Almacenes", "new": "Nuevo almacén", "code": "Código", "name": "Nombre", "allowNegative": "Permite stock negativo", "allowNegativeHint": "Si se marca, se podrá vender más de lo que hay.",
+    "deactivateMessage": "No se podrá desactivar si todavía tiene stock."
+  }
+}

@@ -187,7 +187,7 @@ begin
   begin
     delete from sales_invoices where number = 'FV-2026-0001';
     raise exception 'FAIL: factura confirmada borrada';
-  exception when sqlstate 'ERP11' then raise notice 'OK: factura confirmada no se borra'; end;
+  exception when sqlstate 'ERP11' or sqlstate 'ERP12' then raise notice 'OK: factura confirmada no se borra'; end;
 
   -- 6.7 un documento numerado no se borra
   begin
