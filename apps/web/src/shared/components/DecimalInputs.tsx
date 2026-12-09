@@ -12,6 +12,8 @@ export interface DecimalInputProps extends Omit<TextInputProps, 'value' | 'onCha
   value: string;
   onValueChange: (value: string) => void;
   decimals?: number;
+  /** Decimales mínimos al mostrar (por defecto = `decimals`): 2 a 6 muestra "10,50" y "0,123456". */
+  minDecimals?: number;
   locale?: string;
   allowNegative?: boolean;
   /** Valor mínimo (inclusive, o exclusivo con `minExclusive`). */
@@ -29,7 +31,7 @@ export interface DecimalInputProps extends Omit<TextInputProps, 'value' | 'onCha
  * cadenas decimales (big.js) y emite siempre "1234.50". Al perder el foco formatea con los decimales.
  */
 export function DecimalInput({
-  value, onValueChange, decimals = 2, locale = 'es-ES', allowNegative = false, min, minExclusive = false, max,
+  value, onValueChange, decimals = 2, minDecimals, locale = 'es-ES', allowNegative = false, min, minExclusive = false, max,
   suffix, invalidMessage, minMessage, error, onFocus, onBlur, id, inputRef, ...rest
 }: DecimalInputProps) {
   const { t } = useTranslation();
@@ -39,7 +41,7 @@ export function DecimalInput({
   const [touchedInvalid, setTouchedInvalid] = useState(false);
 
   const sep = decimalSeparator(locale);
-  const shown = focused ? text : value === '' ? '' : formatDecimal(value, locale, decimals);
+  const shown = focused ? text : value === '' ? '' : formatDecimal(value, locale, Math.min(minDecimals ?? decimals, decimals), decimals);
 
   let internalError: string | undefined;
   if (touchedInvalid) internalError = invalidMessage ?? t('fields.invalidAmount');

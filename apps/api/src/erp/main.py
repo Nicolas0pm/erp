@@ -13,8 +13,11 @@ from fastapi.routing import APIRoute
 from erp import __version__
 from erp.config import Settings, get_settings
 from erp.modules.core.api import router as core_router
+from erp.modules.documents.api import router as documents_router
 from erp.modules.inventory.api import router as inventory_router
 from erp.modules.masterdata.api import router as masterdata_router
+from erp.modules.purchasing.api import router as purchasing_router
+from erp.modules.treasury.api import router as treasury_router
 from erp.shared.audit import install_audit
 from erp.shared.db import get_engine, get_sessionmaker, reset_engine
 from erp.shared.errors import ProblemDetails, install_error_handlers
@@ -101,7 +104,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=s.allowed_hosts)
     app.add_middleware(RequestMiddleware)
 
-    for r in (core_router, masterdata_router, inventory_router):
+    for r in (core_router, masterdata_router, inventory_router, purchasing_router, treasury_router, documents_router):
         app.include_router(r, prefix=API_PREFIX)
     return app
 

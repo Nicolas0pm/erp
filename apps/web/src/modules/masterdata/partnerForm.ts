@@ -52,7 +52,7 @@ export function toValues(p: PartnerOut, kind: 'customers' | 'suppliers'): Partne
     payment_term_id: (c ? p.customer_payment_term_id : p.supplier_payment_term_id) ?? '',
     payment_method_id: (c ? p.customer_payment_method_id : p.supplier_payment_method_id) ?? '',
     credit_limit: p.credit_limit ?? '',
-    addresses: p.addresses.map((a) => ({ server_id: a.id, type: a.type, label: a.label ?? '', is_default: a.is_default, street: a.street, street2: a.street2 ?? '', city: a.city, postal_code: a.postal_code, province: a.province ?? '', country_code: a.country_code })),
+    addresses: p.addresses.map((a) => ({ server_id: a.id, type: a.type === 'delivery' ? 'delivery' : 'billing', label: a.label ?? '', is_default: a.is_default, street: a.street, street2: a.street2 ?? '', city: a.city, postal_code: a.postal_code ?? '', province: a.province ?? '', country_code: a.country_code })),
     contacts: p.contacts.map((x) => ({ server_id: x.id, name: x.name, role: x.role ?? '', email: x.email ?? '', phone: x.phone ?? '', is_primary: x.is_primary })),
     bank_accounts: p.bank_accounts.map((b) => ({ server_id: b.id, iban: b.iban, bic: b.bic ?? '', holder: b.holder ?? '', is_default: b.is_default })),
   };

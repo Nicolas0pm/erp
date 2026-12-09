@@ -13,11 +13,11 @@ export function Money({ value, currency, decimals = 2 }: { value: string; curren
   );
 }
 
-export function Qty({ value, uom, decimals = 2 }: { value: string; uom?: string; decimals?: number }) {
+export function Qty({ value, uom, decimals = 2, fixed = false }: { value: string; uom?: string; decimals?: number; fixed?: boolean }) {
   const f = useCompanyFormat();
   return (
     <Text component="span" className="erp-num" style={{ textAlign: 'right' }}>
-      {f.qty(value, decimals)}
+      {fixed ? f.money(value, decimals) : f.qty(value, decimals)}
       {uom ? ` ${uom}` : ''}
     </Text>
   );

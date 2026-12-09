@@ -7,13 +7,15 @@
   "status": {
     "draft": "Borrador", "sent": "Enviado", "confirmed": "Confirmado", "partial": "Parcial", "delivered": "Entregado", "invoiced": "Facturado",
     "paid": "Pagado", "overdue": "Vencido", "expired": "Caducado", "cancelled": "Anulado", "closed": "Cerrado", "active": "Activo",
-    "inactive": "Inactivo", "locked": "Bloqueado", "system": "De sistema", "custom": "Personalizado"
+    "inactive": "Inactivo", "locked": "Bloqueado", "system": "De sistema", "custom": "Personalizado",
+    "validated": "Validado", "received": "Recibido", "received_partial": "Recibido parcial", "posted": "Registrado", "pending": "Pendiente"
   },
   "states": { "loading": "Cargando", "unavailable": "No disponible", "updatedAt": "Actualizado {{time}}" },
   "errors": {
     "generic": "Ha ocurrido un error. Inténtalo de nuevo; si persiste, indica el ID de petición.",
     "network": "No se pudo conectar con el servidor. Comprueba tu conexión.",
     "loadFailed": "No se pudieron cargar los datos",
+    "noCompany": "Tu usuario no tiene ninguna empresa activa. Pide a un administrador que te asigne una.",
     "forbidden": "No tienes permiso para ver esto.",
     "forbiddenTitle": "Sin permiso",
     "notFound": "No existe o no está disponible en esta empresa.",
@@ -100,10 +102,11 @@
   },
   "nav": {
     "skip": "Saltar al contenido", "toggleMenu": "Abrir o cerrar el menú", "main": "Principal", "breadcrumbs": "Migas de pan",
-    "groups": { "home": "Inicio", "inventory": "Inventario", "masters": "Maestros", "settings": "Configuración" },
-    "dashboard": "Dashboard", "warehouses": "Almacenes", "customers": "Clientes", "suppliers": "Proveedores", "products": "Productos", "categories": "Categorías",
+    "groups": { "home": "Inicio", "purchases": "Compras", "inventory": "Inventario", "masters": "Maestros", "settings": "Configuración" },
+    "dashboard": "Dashboard", "purchaseOrders": "Órdenes de compra", "receipts": "Recepciones", "supplierInvoices": "Facturas de proveedor", "payments": "Pagos",
+    "stock": "Stock", "moves": "Movimientos", "adjustments": "Ajustes de stock", "warehouses": "Almacenes", "customers": "Clientes", "suppliers": "Proveedores", "products": "Productos", "categories": "Categorías",
     "uoms": "Unidades", "taxes": "Impuestos", "currencies": "Monedas", "paymentTerms": "Condiciones de pago", "company": "Empresa", "users": "Usuarios", "roles": "Roles y permisos",
-    "create": { "customer": "Nuevo cliente", "supplier": "Nuevo proveedor", "product": "Nuevo producto", "user": "Nuevo usuario", "role": "Nuevo rol" }
+    "create": { "customer": "Nuevo cliente", "supplier": "Nuevo proveedor", "product": "Nuevo producto", "user": "Nuevo usuario", "role": "Nuevo rol", "order": "Nueva orden de compra", "supplierInvoice": "Nueva factura de proveedor", "adjustment": "Nuevo ajuste de stock" }
   },
   "palette": {
     "placeholder": "Buscar pantallas y acciones…", "goTo": "Ir a", "create": "Crear", "search": "Buscar en", "nothingFound": "Sin resultados",

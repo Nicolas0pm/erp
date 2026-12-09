@@ -128,7 +128,7 @@ function MethodsTab() {
       newLabel={t('methods.new')}
       drawerTitle={(r) => (r ? r.name : t('methods.new'))}
       schema={methodSchema}
-      initialValues={(r) => ({ name: r?.name ?? '', code: r?.code ?? '', kind: r?.kind ?? 'transfer' })}
+      initialValues={(r) => ({ name: r?.name ?? '', code: r?.code ?? '', kind: (r?.kind as PaymentMethodKind | undefined) ?? 'transfer' })}
       save={(v, r) => {
         const body = { name: v.name.trim(), code: v.code.trim(), kind: v.kind };
         return r ? paymentMethodsApi.update(r.id, { ...body, version: r.version }) : paymentMethodsApi.create(body);

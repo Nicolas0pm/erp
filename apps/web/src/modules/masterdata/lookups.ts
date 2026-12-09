@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   categoriesApi, paymentMethodsApi, paymentTermsApi, taxesApi, uomsApi, warehousesApi, currenciesApi,
 } from '@/api/endpoints';
-import type { UomOut } from '@/api/types';
+import type { TaxOut, UomOut } from '@/api/types';
 import { usePermissions } from '@/shared/hooks/usePermissions';
 
 export interface Option {
@@ -48,4 +48,14 @@ export function useWarehouseOptions(): Option[] {
 export function useCurrencyOptions(): Option[] {
   const q = useLookup('currencies', 'masterdata.currency.view', () => currenciesApi.list(true));
   return (q.data ?? []).map((c) => ({ value: c.code, label: `${c.code} · ${c.name}` }));
+}
+
+/** Impuestos activos con su tasa (para el editor de líneas y el cálculo de totales). */
+export function useTaxes(scope?: 'sale' | 'purchase'): TaxOut[] {
+  const q = useLookup('taxes', 'masterdata.tax.view', () => taxesApi.list());
+  return (q.data ?? []).filter((t) => t.is_active && (!scope || t.scope === scope));
+}
+export function useAllTaxes(): TaxOut[] {
+  const q = useLookup('taxes', 'masterdata.tax.view', () => taxesApi.list());
+  return q.data ?? [];
 }

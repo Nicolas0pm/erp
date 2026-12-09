@@ -26,6 +26,8 @@ def _fmt_decimal(d: Decimal) -> str:
     return s
 
 
+fmt_decimal = _fmt_decimal  # formato de salida de los decimales (tambien en params de errores)
+
 DecimalStr = Annotated[
     Decimal,
     BeforeValidator(_reject_number),

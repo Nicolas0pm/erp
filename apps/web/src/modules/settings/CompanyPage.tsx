@@ -85,8 +85,8 @@ function CompanyTab() {
   const c = q.data;
   const canEdit = can('core.company.edit');
   const defaults: CompanyValues = {
-    legal_name: c.legal_name, trade_name: c.trade_name ?? '', tax_id: c.tax_id, street: c.address.street, street2: c.address.street2 ?? '',
-    postal_code: c.address.postal_code, city: c.address.city, province: c.address.province ?? '', country_code: c.address.country_code,
+    legal_name: c.legal_name, trade_name: c.trade_name ?? '', tax_id: c.tax_id, street: c.address.street ?? '', street2: c.address.street2 ?? '',
+    postal_code: c.address.postal_code ?? '', city: c.address.city ?? '', province: c.address.province ?? '', country_code: c.address.country_code ?? 'ES',
     base_currency: c.base_currency, fiscal_year_start_month: String(c.fiscal_year_start_month),
   };
   const months = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: new Intl.DateTimeFormat('es', { month: 'long' }).format(new Date(2000, i, 1)) }));

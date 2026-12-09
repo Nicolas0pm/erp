@@ -1,8 +1,9 @@
 # API del ERP (FastAPI + SQLAlchemy 2 + PostgreSQL)
 
-Fase A del backend: nucleo (auth, usuarios, roles/permisos, empresa, ajustes, ejercicios, series, auditoria),
-maestros (terceros, productos, categorias, unidades, impuestos, monedas, condiciones y metodos de pago) y
-almacenes. Contrato: `docs/03-api.md`; el contrato ejecutable es [`openapi.json`](openapi.json) (para Orval).
+Fases A y B del backend: nucleo (auth, usuarios, roles/permisos, empresa, ajustes, ejercicios, series, auditoria),
+maestros (terceros, productos, categorias, unidades, impuestos, monedas, condiciones y metodos de pago),
+almacenes, **inventario** (stock, movimientos inmutables, kardex, coste medio, ajustes), **compras** (ordenes, recepciones,
+facturas de proveedor) y **tesoreria minima** (pagos a proveedor). Contrato: `docs/03-api.md`; el contrato ejecutable es [`openapi.json`](openapi.json) (para Orval).
 
 Stack (docs/02, ADR-002): Python 3.13+ (probado en 3.14), FastAPI con endpoints **sincronos**, SQLAlchemy 2
 (sincrono, psycopg 3), Alembic, Pydantic v2, structlog, Argon2id (`argon2-cffi`). Todo gratuito y de codigo abierto.
@@ -56,13 +57,16 @@ cp .env.example .env                                     # ajusta lo que necesit
 ```
 src/erp/
   main.py config.py cli.py
-  shared/        db, tenancy (filtro por empresa), audit (before_flush), security (sesion, CSRF, require()),
+  shared/        money (impuestos), commercial (lineas/totales/vencimientos), events (domain_events), db, tenancy (filtro por empresa), audit (before_flush), security (sesion, CSRF, require()),
                  numbering, errors (Problem Details), pagination, csv_export, passwords, rate_limit, mailer
   modules/core/        auth, users, roles/permissions, company/settings/fiscal-years/series, audit-logs, health
   modules/masterdata/  partners (clientes/proveedores), products+categories, uoms/taxes/currencies/payment terms+methods
-  modules/inventory/   solo almacenes (el resto llega en S3)
+  modules/inventory/   almacenes, stock, movimientos, kardex, ajustes; public.py = unica via para mover stock
+  modules/purchasing/  ordenes, recepciones, facturas de proveedor; public.py (pendiente de recibir)
+  modules/treasury/    pagos a proveedor (cobros con ventas)
+  modules/documents/   trazabilidad /documents/{type}/{id}/related
   seeds/         reference.py (permisos y monedas ISO), dev.py (datos de desarrollo)
-migrations/      Alembic; 0001 ejecuta migrations/sql/0001_core_masterdata.sql (bloques de db/schema.sql sin cambios)
+migrations/      Alembic; 0001 (nucleo+maestros) y 0002 (inventario+compras+tesoreria) ejecutan migrations/sql/*.sql (bloques de db/schema.sql)
 tests/           pytest contra PostgreSQL real (PGlite)
 ```
 
@@ -90,3 +94,24 @@ tests/           pytest contra PostgreSQL real (PGlite)
 Ver la seccion de desviaciones del informe de la fase A y `docs/06-modelo-datos.md` §12 (puntos 19 a 22):
 impuestos sin `code`, sin subida de imagen de producto, `POST /users` sin contrasena deja al usuario sin clave
 (el admin genera el enlace con `POST /users/{id}/password-reset`).
+
+
+## Fase B: inventario, compras y pagos (desviaciones y decisiones)
+
+- **Movimientos de stock**: solo via `inventory.public` (`fn_record_stock_move` de la BD: coste medio por empresa, bloqueo
+  ordenado, trigger de saldo negativo). No hay endpoint para crearlos. Cada movimiento emite `StockMoveRecorded`.
+- **Eventos contables** (`domain_events`, misma transaccion): `SupplierInvoiceConfirmed/Cancelled`, `PaymentPosted/Cancelled`,
+  `StockMoveRecorded`, `InventoryAdjustmentConfirmed` (payload autosuficiente, `schema_version` 1).
+- **Ajustes**: `draft -> confirmed -> (aplicado)`; confirmar (permiso `inventory.adjustment.approve`) aprueba y aplica a la vez.
+  Transferencias (RF-INV-008) son Fase 2: no estan.
+- **RC-21**: `payment_allocations.sales_invoice_id` es `uuid` nullable SIN FK; la migracion de ventas (Fase C) crea la FK compuesta
+  `(company_id, sales_invoice_id, partner_id) -> sales_invoices`. Los cobros (`inbound`) devuelven `422 DIRECTION_NOT_SUPPORTED` hasta entonces.
+  Tambien llegan con ventas `stock_reservations` y `v_reservation_integrity` (`reserved` vale 0).
+- **RC-22**: se mantiene la anulacion de facturas de proveedor confirmadas sin pagos (`INVOICE_HAS_PAYMENTS` si hay pagos).
+- **RC-27**: `close` solo desde `confirmed`/`received_partial` (la UI no debe ofrecer "Cerrar" en `received`).
+- **RC-28**: `purchase_orders.close_reason` anadido (tambien en `db/schema.sql`).
+- **Numeracion de factura de proveedor al confirmar** (03 §5.3), no al crear como decia `db/schema.sql`: serie/ejercicio/numero son
+  NULL en borrador (CHECK `(status='draft') = (number is null)`; `db/schema.sql` actualizado). Asi el borrador se puede `DELETE`ar sin huecos.
+- Estados de pago efectivos: `overdue` se calcula con los vencimientos (no se guarda). Los filtros `pending`/`partial` lo excluyen.
+- Stock list: solo hay fila donde existe saldo (`stock_levels`); el "pendiente de recibir" sin saldo se ve en `ProductOut.stock_summary`.
+- `seed-dev` tambien crea datos demo de inventario/compras llamando a la API en proceso (`seeds/dev_ops.py`, idempotente).

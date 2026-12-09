@@ -47,7 +47,7 @@
     "reference": "Referencia", "categoryName": "Nombre de la categoría", "refCode": "Código de la unidad de referencia", "refName": "Nombre de la unidad de referencia", "deleteMessage": "Solo se puede eliminar si no se ha usado."
   },
   "taxes": {
-    "title": "Impuestos", "description": "La tasa no se cambia si el impuesto ya se ha usado: crea otro con otra vigencia.", "new": "Nuevo impuesto", "name": "Nombre", "code": "Código", "rate": "Tasa (%)",
+    "title": "Impuestos", "description": "La tasa no se cambia si el impuesto ya se ha usado: crea otro con otra vigencia.", "new": "Nuevo impuesto", "name": "Nombre", "rate": "Tasa (%)",
     "scope": "Ámbito", "sale": "Venta", "purchase": "Compra", "validity": "Vigencia", "validFrom": "Válido desde", "validTo": "Válido hasta", "ledger": "Cuenta contable", "rateLocked": "Bloqueada si el impuesto ya se ha usado",
     "deactivateMessage": "No se ofrecerá en nuevos documentos; los existentes no cambian."
   },

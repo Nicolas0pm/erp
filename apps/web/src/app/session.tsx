@@ -1,5 +1,5 @@
 import { useCallback, useMemo, type ReactNode } from 'react';
-import { Center, Loader, Stack } from '@mantine/core';
+import { Alert, Button, Center, Loader, Stack } from '@mantine/core';
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -20,14 +20,16 @@ export const clearSessionExpired = () => {
 
 /** Sesión caducada o invalidada: vacía la caché y deja que el guard redirija a /login. */
 export function expireSession(qc: QueryClient) {
+  // Solo caduca una sesión que existía: el 401 de /auth/me en el primer arranque no es una caducidad.
+  if (!qc.getQueryData(ME_KEY)) return;
   sessionExpired = true;
   qc.removeQueries({ predicate: (q) => q.queryKey[0] !== ME_KEY[0] });
   qc.setQueryData(ME_KEY, null);
 }
 
-async function fetchMe(signal?: AbortSignal): Promise<MeOut | null> {
+async function fetchMe(): Promise<MeOut | null> {
   try {
-    return await authApi.me(signal);
+    return await authApi.me();
   } catch (e) {
     if (isApiError(e) && e.status === 401) return null;
     throw e;
@@ -35,7 +37,7 @@ async function fetchMe(signal?: AbortSignal): Promise<MeOut | null> {
 }
 
 export function useMeQuery() {
-  return useQuery({ queryKey: ME_KEY, queryFn: ({ signal }) => fetchMe(signal), staleTime: Infinity, retry: 1 });
+  return useQuery({ queryKey: ME_KEY, queryFn: fetchMe, staleTime: Infinity, retry: 1 });
 }
 
 /** Guard de sesión: carga /auth/me, redirige a /login?next= si no hay sesión y expone el contexto. */
@@ -68,7 +70,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   );
 
   const me = q.data ?? null;
-  const value = useMemo<SessionValue | null>(() => (me ? { me, refresh, logout, switchCompany } : null), [me, refresh, logout, switchCompany]);
+  const activeMe = useMemo(() => (me?.active_company ? { ...me, active_company: me.active_company } : null), [me]);
+  const value = useMemo<SessionValue | null>(
+    () => (activeMe ? { me: activeMe, refresh, logout, switchCompany } : null),
+    [activeMe, refresh, logout, switchCompany],
+  );
 
   if (q.isLoading) {
     return (
@@ -87,6 +93,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         <Stack maw={520} w="100%">
           <ServerWakeBanner />
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+        </Stack>
+      </Center>
+    );
+  }
+  if (me && !me.active_company) {
+    return (
+      <Center mih="100vh" p="md">
+        <Stack maw={520} w="100%" align="flex-start">
+          <Alert color="orange" role="alert">{t('errors.noCompany')}</Alert>
+          <Button variant="default" onClick={() => void logout()}>{t('actions.logout')}</Button>
         </Stack>
       </Center>
     );

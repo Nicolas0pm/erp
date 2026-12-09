@@ -94,21 +94,20 @@ describe('pantallas de maestros', () => {
   });
 
   it('impuestos: listado local, cajón de alta y validación de tasa', async () => {
-    on('GET', '/taxes', [{ id: 't1', name: 'IVA 21 %', code: 'IVA21', rate: '21.0000', scope: 'sale', is_active: true, version: 1 }]);
-    on('POST', '/taxes', { id: 't2', name: 'x', code: 'x', rate: '4', scope: 'sale', is_active: true, version: 1 });
+    on('GET', '/taxes', [{ id: 't1', name: 'IVA 21 %', rate: '21.0000', scope: 'sale', is_active: true, version: 1 }]);
+    on('POST', '/taxes', { id: 't2', name: 'x', rate: '4', scope: 'sale', is_active: true, version: 1 });
     renderApp(<TaxesPage />, { permissions: ['masterdata.tax.view', 'masterdata.tax.create', 'masterdata.tax.edit'] });
     expect(await screen.findByText('IVA 21 %')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Nuevo impuesto' }));
     const dlg = await screen.findByRole('dialog');
     await userEvent.type(within(dlg).getByLabelText(/Nombre/), 'IVA 4 %');
-    await userEvent.type(within(dlg).getByLabelText(/Código/), 'IVA4');
     await userEvent.type(within(dlg).getByLabelText(/Tasa/), '400');
     await userEvent.click(within(dlg).getByRole('button', { name: 'Guardar' }));
     expect(await within(dlg).findAllByText(/Valor demasiado alto/)).not.toHaveLength(0);
     await userEvent.clear(within(dlg).getByLabelText(/Tasa/));
     await userEvent.type(within(dlg).getByLabelText(/Tasa/), '4');
     await userEvent.click(within(dlg).getByRole('button', { name: 'Guardar' }));
-    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ name: 'IVA 4 %', code: 'IVA4', rate: '4.0000', scope: 'sale' }));
+    await waitFor(() => expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ name: 'IVA 4 %', rate: '4.0000', scope: 'sale' }));
   });
 
   it('condiciones de pago: las líneas deben sumar 100', async () => {

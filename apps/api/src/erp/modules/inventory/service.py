@@ -1,11 +1,12 @@
-"""Almacenes (RF-INV-001). Saldos, movimientos y ajustes llegan en el sprint S3."""
+"""Almacenes (RF-INV-001), stock, movimientos, kardex y ajustes (RF-INV-003..007, 009, 012)."""
 
 import uuid
 
-from sqlalchemy import select, text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from erp.modules.inventory.models import Warehouse
+from erp.modules.inventory.public import has_stock
 from erp.modules.inventory.schemas import WarehouseCreate, WarehouseOut, WarehousePatch
 from erp.shared.dbutil import check_version, flush_checked
 from erp.shared.errors import conflict, not_found
@@ -71,24 +72,10 @@ def update_warehouse(p: Principal, wid: uuid.UUID, data: WarehousePatch) -> Ware
     return _out(w)
 
 
-def _has_stock(db: Session, wid: uuid.UUID) -> bool:
-    if db.execute(text("select to_regclass('stock_levels')")).scalar_one() is None:
-        return False
-    return (
-        db.execute(
-            text(
-                "select 1 from stock_levels where warehouse_id = :w and (qty_on_hand <> 0 or qty_reserved <> 0) limit 1"
-            ),
-            {"w": wid},
-        ).first()
-        is not None
-    )
-
-
 def set_active(p: Principal, wid: uuid.UUID, version: int, active: bool) -> WarehouseOut:
     w = _get(p.db, wid)
     check_version(w, version)
-    if not active and _has_stock(p.db, w.id):
+    if not active and has_stock(p.db, w.id):
         raise conflict("WAREHOUSE_HAS_STOCK", "El almacen tiene existencias")
     w.is_active = active
     flush_checked(p.db)

@@ -5,13 +5,12 @@ import { render } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { I18nextProvider } from 'react-i18next';
 import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
-import type { MeOut } from '@/api/types';
-import { SessionContext } from '@/app/session-context';
+import { SessionContext, type SessionMe } from '@/app/session-context';
 import { theme } from '@/app/theme';
 import i18n from '@/i18n';
 import { ConfirmProvider } from '@/shared/components/ConfirmDialog';
 
-export function makeMe(permissions: string[] = []): MeOut {
+export function makeMe(permissions: string[] = []): SessionMe {
   return {
     user: { id: 'u1', email: 'nico@example.test', name: 'Nico', locale: 'es' },
     active_company: { id: 'c1', name: 'Empresa Demo', base_currency: 'EUR', locale: 'es-ES', timezone: 'Europe/Madrid', date_format: 'dd/mm/yyyy', logo_url: null },

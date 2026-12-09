@@ -31,7 +31,12 @@ def cmd_seed_dev(_: argparse.Namespace) -> int:
     with _sessionmaker()() as db:
         done = seed_dev(db, s.dev_admin_password)
         db.commit()
+    from erp.seeds.dev_ops import seed_operations
+
+    ops = seed_operations(s.dev_admin_password)  # inventario y compras demo (idempotente)
     print("Datos de desarrollo creados (admin@demo.erp.local)." if done else "Ya estaba sembrado: sin cambios.")
+    if ops:
+        print("Datos demo de inventario y compras creados.")
     return 0
 
 

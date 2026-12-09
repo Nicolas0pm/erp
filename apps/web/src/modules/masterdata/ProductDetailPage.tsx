@@ -1,5 +1,4 @@
-import { useRef, useState } from 'react';
-import { ActionIcon, Alert, Button, FileButton, Group, Image, Menu, Paper, SimpleGrid, Stack, Tabs, Text } from '@mantine/core';
+import { ActionIcon, Alert, Group, Image, Menu, Paper, SimpleGrid, Stack, Tabs, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
 import { IconDots, IconLock } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -9,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { productsApi } from '@/api/endpoints';
 import { isApiError } from '@/api/http';
-import type { ProductIn, ProductOut } from '@/api/types';
+import type { ProductIn, ProductOut, ProductType } from '@/api/types';
 import { useConfirm } from '@/shared/components/ConfirmDialog';
 import { MasterForm, hasErrorsIn } from '@/shared/components/MasterForm';
 import { PageHeader } from '@/shared/components/PageHeader';
@@ -32,12 +31,9 @@ const schema = z.object({
 });
 type V = z.infer<typeof schema>;
 
-const MAX_IMAGE = 1024 * 1024;
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
-
 function toValues(p?: ProductOut): V {
   return {
-    sku: p?.sku ?? '', name: p?.name ?? '', description: p?.description ?? '', type: p?.type ?? 'storable', category_id: p?.category_id ?? '',
+    sku: p?.sku ?? '', name: p?.name ?? '', description: p?.description ?? '', type: (p?.type as ProductType | undefined) ?? 'storable', category_id: p?.category_id ?? '',
     uom_id: p?.uom_id ?? '', purchase_uom_id: p?.purchase_uom_id ?? '', barcode: p?.barcode ?? '', sale_price: p?.sale_price ?? '', standard_cost: p?.standard_cost ?? '0',
     sale_tax_ids: p?.sale_tax_ids ?? [], purchase_tax_ids: p?.purchase_tax_ids ?? [], notes: p?.notes ?? '',
   };
@@ -51,34 +47,17 @@ function toPayload(v: V, canCost: boolean, prev?: ProductOut): ProductIn {
   };
 }
 
-function ImagePanel({ product, canEdit }: { product: ProductOut; canEdit: boolean }) {
+/** Solo lectura: la API aún no expone un endpoint de subida de imagen de producto (pendiente de contrato). */
+function ImagePanel({ product }: { product: ProductOut }) {
   const { t } = useTranslation('masters');
-  const qc = useQueryClient();
-  const [error, setError] = useState<string | null>(null);
-  const reset = useRef<() => void>(null);
-  const up = useActionMutation({ mutationFn: (f: File) => productsApi.uploadImage(product.id, f), invalidate: ['products'], successMessage: t('products.imageSaved') });
-  const onFile = async (file: File | null) => {
-    if (!file) return;
-    setError(null);
-    if (!IMAGE_TYPES.includes(file.type)) return setError(t('products.imageType'));
-    if (file.size > MAX_IMAGE) return setError(t('products.imageSize'));
-    try { await up.mutateAsync(file); await qc.invalidateQueries({ queryKey: ['products'] }); } catch (e) {
-      setError(isApiError(e) && e.status === 413 ? t('products.imageSize') : isApiError(e) && e.code === 'UNSUPPORTED_FILE_TYPE' ? t('products.imageType') : null);
-    } finally { reset.current?.(); }
-  };
   return (
     <Group align="flex-start" gap="lg">
       {product.image_url ? <Image src={product.image_url} alt={t('products.imageAlt', { name: product.name })} w={160} h={160} fit="contain" radius="md" loading="lazy" /> : <Text c="dimmed">{t('products.noImage')}</Text>}
-      <Stack gap="xs">
-        {canEdit && <FileButton resetRef={reset} onChange={(f) => void onFile(f)} accept={IMAGE_TYPES.join(',')}>{(props) => <Button {...props} variant="default" loading={up.isPending}>{t('products.imageChange')}</Button>}</FileButton>}
-        <Text size="xs" c="dimmed">{t('products.imageHint')}</Text>
-        {error && <Text size="sm" c="var(--erp-danger-fg)" role="alert">{error}</Text>}
-      </Stack>
     </Group>
   );
 }
 
-function Tabbed({ product, canCost, canEdit }: { product?: ProductOut; canCost: boolean; canEdit: boolean }) {
+function Tabbed({ product, canCost }: { product?: ProductOut; canCost: boolean }) {
   const { t } = useTranslation('masters');
   const { can } = usePermissions();
   const [sp, setSp] = useSearchParams();
@@ -139,12 +118,12 @@ function Tabbed({ product, canCost, canEdit }: { product?: ProductOut; canCost: 
               {(['on_hand', 'reserved', 'available', 'incoming'] as const).map((k) => (
                 <Paper key={k} p="md"><Text size="sm" c="dimmed">{t(`products.stock.${k}`)}</Text><Text fz="var(--erp-fs-xl)" fw={600}><Qty value={product.stock_summary?.[k] ?? '0'} /></Text></Paper>
               ))}
-              {canCost && product.avg_cost !== undefined && <Paper p="md"><Text size="sm" c="dimmed">{t('products.stock.avgCost')}</Text><Text fz="var(--erp-fs-xl)" fw={600}><Money value={product.avg_cost} decimals={4} /></Text></Paper>}
+              {canCost && product.avg_cost != null && <Paper p="md"><Text size="sm" c="dimmed">{t('products.stock.avgCost')}</Text><Text fz="var(--erp-fs-xl)" fw={600}><Money value={product.avg_cost ?? '0'} decimals={4} /></Text></Paper>}
             </SimpleGrid>
           ) : <Text c="dimmed">{t('products.stock.none')}</Text>}
         </Tabs.Panel>
       )}
-      {product && <Tabs.Panel value="image" pt="md"><ImagePanel product={product} canEdit={canEdit} /></Tabs.Panel>}
+      {product && <Tabs.Panel value="image" pt="md"><ImagePanel product={product} /></Tabs.Panel>}
     </Tabs>
   );
 }
@@ -218,7 +197,7 @@ export function ProductDetailPage() {
           if (isNew) void navigate(`/masters/products/${saved.id}`, { replace: true });
         }}
       >
-        <Tabbed product={p} canCost={canCost} canEdit={can('masterdata.product.edit')} />
+        <Tabbed product={p} canCost={canCost} />
       </MasterForm>
     </>
   );

@@ -186,14 +186,15 @@ export async function apiFetch<T>(path: string, opts: RequestOptions = {}): Prom
 export async function orvalMutator<T>(config: {
   url: string;
   method: string;
-  params?: Record<string, QueryValue>;
+  params?: object;
   data?: unknown;
+  headers?: Record<string, string>;
   signal?: AbortSignal;
 }): Promise<T> {
   const url = config.url.replace(/^\/api\/v1/, '');
   return apiFetch<T>(url, {
     method: config.method.toUpperCase() as RequestOptions['method'],
-    query: config.params,
+    query: config.params as Record<string, QueryValue> | undefined,
     body: config.data instanceof FormData ? undefined : config.data,
     formData: config.data instanceof FormData ? config.data : undefined,
     signal: config.signal,

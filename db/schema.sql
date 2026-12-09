@@ -1394,6 +1394,7 @@ create table purchase_orders (
   status         text not null default 'draft' check (status in
                    ('draft', 'confirmed', 'received_partial', 'received', 'closed', 'cancelled')),
   cancel_reason  text,
+  close_reason   text,                                -- RC-28: motivo de cierre manual
   currency_code char(3) not null references currencies (code),
   exchange_rate numeric(19,6) not null default 1 check (exchange_rate > 0),
   prices_include_tax boolean not null,
@@ -1535,10 +1536,10 @@ create index ix_purchase_receipt_lines_product on purchase_receipt_lines (compan
 create table supplier_invoices (
   id                      uuid primary key default uuid_v7(),
   company_id uuid not null references companies (id) on delete restrict,
-  series_id uuid not null,
-  fiscal_year_id uuid not null,
-  number_seq bigint not null,
-  number text not null,                              -- numero interno, asignado al crear
+  series_id uuid,                                    -- DESVIACION (03 §5.3): se numera al confirmar, como ventas
+  fiscal_year_id uuid,
+  number_seq bigint,
+  number text,                                       -- numero interno, asignado al confirmar (NULL en borrador)
   supplier_invoice_number text not null check (length(btrim(supplier_invoice_number)) > 0),
   partner_id              uuid not null,
   invoice_date            date not null,
@@ -1582,6 +1583,7 @@ create table supplier_invoices (
   foreign key (company_id, partner_id, billing_address_id) references partner_addresses (company_id, partner_id, id) on delete restrict,
   foreign key (company_id, partner_id, delivery_address_id) references partner_addresses (company_id, partner_id, id) on delete restrict,
   check (status = 'draft' or (partner_snapshot is not null and confirmed_at is not null and due_date is not null)),
+  check ((status = 'draft') = (number is null)),
   check ((status = 'cancelled') = (cancelled_at is not null)),
   check (amount_residual <= amount_total),
   check (due_date is null or due_date >= invoice_date)

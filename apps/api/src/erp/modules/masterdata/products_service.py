@@ -3,9 +3,10 @@
 import uuid
 from typing import Any
 
-from sqlalchemy import Select, func, select, text
+from sqlalchemy import Select, func, select
 from sqlalchemy.orm import Session, selectinload
 
+from erp.modules.inventory import public as inventory_public
 from erp.modules.masterdata.models import Product, ProductCategory, ProductTax, Tax, Uom
 from erp.modules.masterdata.schemas import (
     CategoryCreate,
@@ -15,6 +16,7 @@ from erp.modules.masterdata.schemas import (
     ProductListItem,
     ProductOut,
     ProductPatch,
+    StockSummary,
 )
 from erp.shared.dbutil import bump, check_version, flush_checked, user_refs
 from erp.shared.errors import conflict, not_found, unprocessable
@@ -33,13 +35,22 @@ _BAD_REF = unprocessable("category_id", "INVALID_REFERENCE", "La categoria o la 
 
 
 # ------------------------------------------------------------------ salida
-def _out(db: Session, pr: Product) -> ProductOut:
+def _out(p: Principal, pr: Product) -> ProductOut:
+    db = p.db
     refs = user_refs(db, [pr.created_by, pr.updated_by])
+    avg_cost = None
+    summary = None
+    if pr.type == "storable":
+        if p.has("masterdata.product.view_cost"):  # coste medio ponderado por empresa; sin movimientos, el estandar
+            avg_cost = inventory_public.avg_costs(db, [pr.id]).get(pr.id, pr.standard_cost)
+        if p.has("inventory.stock.view"):
+            t = inventory_public.stock_totals(db, [pr.id])[pr.id]
+            summary = StockSummary(on_hand=t.on_hand, reserved=t.reserved, available=t.available, incoming=t.incoming)
     return ProductOut(
         id=pr.id, sku=pr.sku, name=pr.name, description=pr.description, type=pr.type, category_id=pr.category_id,
         uom_id=pr.uom_id, purchase_uom_id=pr.purchase_uom_id, sale_price=pr.sale_price, standard_cost=pr.standard_cost,
         barcode=pr.barcode, sale_tax_ids=pr.tax_ids("sale"), purchase_tax_ids=pr.tax_ids("purchase"), notes=pr.notes,
-        is_active=pr.is_active, image_url=pr.image_url, version=pr.version,
+        is_active=pr.is_active, image_url=pr.image_url, avg_cost=avg_cost, stock_summary=summary, version=pr.version,
         created_at=pr.created_at, created_by=refs.get(pr.created_by) if pr.created_by else None,
         updated_at=pr.updated_at, updated_by=refs.get(pr.updated_by) if pr.updated_by else None,
     )  # fmt: skip
@@ -58,7 +69,7 @@ def _load(db: Session, product_id: uuid.UUID) -> Product:
 
 
 def get_product(p: Principal, product_id: uuid.UUID) -> ProductOut:
-    return _out(p.db, _load(p.db, product_id))
+    return _out(p, _load(p.db, product_id))
 
 
 def lookup(p: Principal, code: str) -> ProductOut:
@@ -73,7 +84,7 @@ def lookup(p: Principal, code: str) -> ProductOut:
     )
     if pr is None:
         raise not_found("Producto")
-    return _out(p.db, pr)
+    return _out(p, pr)
 
 
 # ------------------------------------------------------------------ listado
@@ -114,15 +125,6 @@ def list_products(
 
 
 # ------------------------------------------------------------------ validaciones
-def _has_movements(db: Session, product_id: uuid.UUID) -> bool:
-    if db.execute(text("select to_regclass('stock_moves')")).scalar_one() is None:
-        return False
-    return (
-        db.execute(text("select 1 from stock_moves where product_id = :p limit 1"), {"p": product_id}).first()
-        is not None
-    )
-
-
 def _check_taxes(db: Session, ids: list[uuid.UUID], scope: str, field: str) -> None:
     if not ids:
         return
@@ -180,7 +182,7 @@ def create_product(p: Principal, data: ProductIn) -> ProductOut:
     _set_taxes(pr, list(dict.fromkeys(data.sale_tax_ids)), list(dict.fromkeys(data.purchase_tax_ids)))
     db.add(pr)
     flush_checked(db, _DUP, fk_error=_BAD_REF)
-    return _out(db, _load(db, pr.id))
+    return _out(p, _load(db, pr.id))
 
 
 def update_product(p: Principal, product_id: uuid.UUID, data: ProductPatch) -> ProductOut:
@@ -189,7 +191,7 @@ def update_product(p: Principal, product_id: uuid.UUID, data: ProductPatch) -> P
     check_version(pr, data.version)
     sent = data.model_fields_set - {"version", "sale_tax_ids", "purchase_tax_ids"}
     if ("uom_id" in sent and data.uom_id != pr.uom_id) or ("type" in sent and data.type != pr.type):
-        if _has_movements(db, pr.id):
+        if inventory_public.has_moves(db, pr.id):
             raise conflict("UOM_LOCKED", "No se cambia la unidad base ni el tipo con movimientos de stock")
     new_uom = data.uom_id if "uom_id" in sent and data.uom_id else pr.uom_id
     new_pu = data.purchase_uom_id if "purchase_uom_id" in sent else pr.purchase_uom_id
@@ -213,7 +215,7 @@ def update_product(p: Principal, product_id: uuid.UUID, data: ProductPatch) -> P
             list(dict.fromkeys(data.purchase_tax_ids)) if data.purchase_tax_ids is not None else pr.tax_ids("purchase"),
         )
     flush_checked(db, _DUP, fk_error=_BAD_REF)
-    return _out(db, _load(db, pr.id))
+    return _out(p, _load(db, pr.id))
 
 
 def set_active(p: Principal, product_id: uuid.UUID, version: int, active: bool) -> ProductOut:
@@ -221,7 +223,7 @@ def set_active(p: Principal, product_id: uuid.UUID, version: int, active: bool) 
     check_version(pr, version)
     pr.is_active = active
     flush_checked(p.db)
-    return _out(p.db, _load(p.db, pr.id))
+    return _out(p, _load(p.db, pr.id))
 
 
 def delete_product(p: Principal, product_id: uuid.UUID) -> None:

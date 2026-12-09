@@ -8,7 +8,7 @@ import { Shell } from './Shell';
 /** Ruta con carga diferida y guard de permiso opcional. */
 type LazyRoute = Pick<RouteObject, 'lazy'>;
 
-function page<M>(load: () => Promise<M>, pick: (m: M) => ComponentType, perm?: string): LazyRoute {
+function page<M>(load: () => Promise<M>, pick: (m: M) => ComponentType, perm?: string | readonly string[]): LazyRoute {
   return {
     lazy: async () => {
       const C = pick(await load());
@@ -55,6 +55,23 @@ const children: RouteObject[] = [
       { path: 'masters/currencies', ...page(() => import('@/modules/masterdata/CurrenciesPage'), (m) => m.CurrenciesPage, 'masterdata.currency.view') },
       { path: 'masters/currencies/:code', ...page(() => import('@/modules/masterdata/CurrencyRatesPage'), (m) => m.CurrencyRatesPage, 'masterdata.currency.view') },
       { path: 'masters/payment-terms', ...page(() => import('@/modules/masterdata/PaymentTermsPage'), (m) => m.PaymentTermsPage, 'masterdata.payment_term.view') },
+      { path: 'purchases/orders', ...page(() => import('@/modules/purchases/OrdersPage'), (m) => m.OrdersPage, 'purchasing.order.view') },
+      { path: 'purchases/orders/new', ...page(() => import('@/modules/purchases/OrderDetailPage'), (m) => m.OrderDetailPage, 'purchasing.order.create') },
+      { path: 'purchases/orders/:id', ...page(() => import('@/modules/purchases/OrderDetailPage'), (m) => m.OrderDetailPage, 'purchasing.order.view') },
+      { path: 'purchases/receipts', ...page(() => import('@/modules/purchases/ReceiptsPage'), (m) => m.ReceiptsPage, 'purchasing.receipt.view') },
+      { path: 'purchases/receipts/:id', ...page(() => import('@/modules/purchases/ReceiptDetailPage'), (m) => m.ReceiptDetailPage, 'purchasing.receipt.view') },
+      { path: 'purchases/invoices', ...page(() => import('@/modules/purchases/InvoicesPage'), (m) => m.InvoicesPage, 'purchasing.invoice.view') },
+      { path: 'purchases/invoices/new', ...page(() => import('@/modules/purchases/InvoiceDetailPage'), (m) => m.InvoiceDetailPage, 'purchasing.invoice.create') },
+      { path: 'purchases/invoices/:id', ...page(() => import('@/modules/purchases/InvoiceDetailPage'), (m) => m.InvoiceDetailPage, 'purchasing.invoice.view') },
+      { path: 'treasury/payments', ...page(() => import('@/modules/treasury/PaymentsPage'), (m) => m.PaymentsPage, 'treasury.payment.view') },
+      { path: 'treasury/payments/new', ...page(() => import('@/modules/treasury/PaymentFormPage'), (m) => m.PaymentFormPage, ['treasury.payment.create', 'treasury.payment.create_outbound', 'treasury.payment.create_inbound']) },
+      { path: 'treasury/payments/:id', ...page(() => import('@/modules/treasury/PaymentDetailPage'), (m) => m.PaymentDetailPage, 'treasury.payment.view') },
+      { path: 'inventory/stock', ...page(() => import('@/modules/inventory/StockPage'), (m) => m.StockPage, 'inventory.stock.view') },
+      { path: 'inventory/stock/:productId/kardex', ...page(() => import('@/modules/inventory/KardexPage'), (m) => m.KardexPage, 'inventory.stock.view') },
+      { path: 'inventory/moves', ...page(() => import('@/modules/inventory/MovesPage'), (m) => m.MovesPage, 'inventory.stock.view') },
+      { path: 'inventory/adjustments', ...page(() => import('@/modules/inventory/AdjustmentsPage'), (m) => m.AdjustmentsPage, 'inventory.adjustment.view') },
+      { path: 'inventory/adjustments/new', ...page(() => import('@/modules/inventory/AdjustmentDetailPage'), (m) => m.AdjustmentDetailPage, 'inventory.adjustment.create') },
+      { path: 'inventory/adjustments/:id', ...page(() => import('@/modules/inventory/AdjustmentDetailPage'), (m) => m.AdjustmentDetailPage, 'inventory.adjustment.view') },
       { path: 'inventory/warehouses', ...page(() => import('@/modules/masterdata/WarehousesPage'), (m) => m.WarehousesPage, 'inventory.warehouse.view') },
 
       { path: 'settings/company', ...page(() => import('@/modules/settings/CompanyPage'), (m) => m.CompanyPage, 'core.company.view') },

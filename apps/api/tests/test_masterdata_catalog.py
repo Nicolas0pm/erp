@@ -153,7 +153,9 @@ def test_producto_crud_y_decimales_como_string(admin_api: Api) -> None:
     p = _product(admin_api, uom, sale_tax_ids=[iva["id"]], purchase_tax_ids=[iva_s["id"]], barcode="8400000000017")
     assert p["sale_price"] == "749.00" and p["standard_cost"] == "520.00" and p["version"] == 1
     assert p["sale_tax_ids"] == [iva["id"]] and p["purchase_tax_ids"] == [iva_s["id"]] and p["is_active"]
-    assert p["avg_cost"] is None and p["stock_summary"] is None and p["created_by"]["name"] == "Admin A"
+    # Fase B: sin movimientos, coste medio = coste estandar y existencias a cero
+    zero = {"on_hand": "0.00", "reserved": "0.00", "available": "0.00", "incoming": "0.00"}
+    assert p["avg_cost"] == "520.00" and p["stock_summary"] == zero and p["created_by"]["name"] == "Admin A"
     up = admin_api.patch(
         f"{API}/products/{p['id']}",
         json={"version": 1, "name": "Portatil 14", "sale_price": "699.9", "sale_tax_ids": []},
