@@ -3,7 +3,7 @@ import { Anchor, Table, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { paymentsApi } from '@/api/manual/client';
+import { paymentsApi } from '@/api/docs';
 import { ErrorState, FormSkeleton } from '@/shared/components/states';
 import { DateText, Money } from '@/shared/components/ValueText';
 import { DocStatusBadge } from '@/shared/documents/DocStatusBadge';

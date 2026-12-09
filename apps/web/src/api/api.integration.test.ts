@@ -13,8 +13,10 @@ const EMAIL = process.env.API_EMAIL ?? 'admin@demo.erp.local';
 
 type Api = typeof import('./endpoints');
 type Http = typeof import('./http');
+type Docs = typeof import('./docs');
 let api: Api;
 let http: Http;
+let docs: Docs;
 const jar = new Map<string, string>();
 
 function installFetch() {
@@ -45,6 +47,7 @@ describe.skipIf(!RUN)('API real: núcleo y maestros', () => {
     installFetch();
     http = await import('./http');
     api = await import('./endpoints');
+    docs = await import('./docs');
   });
 
   it('sin sesión /auth/me da 401 y no hay cookie CSRF', async () => {
@@ -144,6 +147,201 @@ describe.skipIf(!RUN)('API real: núcleo y maestros', () => {
     const err = await api.productsApi.create({ sku: '', name: '', type: 'storable', uom_id: '00000000-0000-0000-0000-000000000000', sale_price: 'x' }).catch((e: unknown) => e);
     expect(err).toMatchObject({ status: 422 });
     expect((err as { errors: unknown[] }).errors.length).toBeGreaterThan(0);
+  });
+
+  describe('compras e inventario: ciclo completo', () => {
+    const sfx = Date.now().toString().slice(-7);
+    const ctx: Record<string, string> = {};
+    const D = (v: string | undefined | null) => Number(v ?? 'NaN');
+    const lineIn = (price: string, qty: string) => ({ product_id: ctx.product!, description: 'ZZ-TEST línea', quantity: qty, uom_id: ctx.uom!, unit_price: price, discount_percent: '0', tax_ids: ctx.tax ? [ctx.tax] : [], sequence: 1 });
+
+    it('preparar: proveedor, almacén sin stock negativo, producto almacenable y método de pago', async () => {
+      const sup = (await api.partnersApi('suppliers').list({ page: 1, page_size: 5, filters: { is_active: 'true' } })).items[0];
+      expect(sup).toBeTruthy();
+      ctx.supplier = sup!.id;
+      const wh = await api.warehousesApi.create({ code: `ZZ${sfx}`, name: `ZZ-TEST Almacén ${sfx}`, allow_negative_stock: false });
+      ctx.wh = wh.id;
+      const uom = (await api.uomsApi.categories()).flatMap((c) => c.uoms).find((u) => u.is_reference)!;
+      ctx.uom = uom.id;
+      ctx.tax = (await api.taxesApi.list({ scope: 'purchase' })).find((t) => t.is_active)?.id ?? '';
+      const prod = await api.productsApi.create({ sku: `ZZ-C-${sfx}`, name: `ZZ-TEST Prod compras ${sfx}`, type: 'storable', uom_id: uom.id, sale_price: '30', standard_cost: '1' });
+      ctx.product = prod.id;
+      ctx.method = (await api.paymentMethodsApi.list())[0]!.id;
+    });
+
+    const makeOrder = async (price: string, qty: string) => {
+      const o = await docs.ordersApi.create({ partner_id: ctx.supplier!, warehouse_id: ctx.wh!, prices_include_tax: false, lines: [lineIn(price, qty)] });
+      expect(o.status).toBe('draft');
+      return o;
+    };
+
+    it('OC: crear (borrador numerada, totales del servidor), editar, confirmar', async () => {
+      const o = await makeOrder('10.00', '10');
+      expect(o.number).toBeTruthy();
+      expect(D(o.totals.subtotal)).toBe(100);
+      const e = await docs.ordersApi.update(o.id, { version: o.version, notes: 'ZZ-TEST' });
+      await expect(docs.ordersApi.update(o.id, { version: o.version, notes: 'x' })).rejects.toMatchObject({ status: 409, code: 'VERSION_CONFLICT' });
+      const c = await docs.ordersApi.confirm(o.id, e.version);
+      expect(c.status).toBe('confirmed');
+      ctx.order1 = o.id;
+      ctx.line1 = c.lines[0]!.id;
+      // una confirmada no se edita
+      await expect(docs.ordersApi.update(o.id, { version: c.version, notes: 'y' })).rejects.toMatchObject({ status: 409 });
+    });
+
+    it('recepción parcial (4 de 10): validar sube el stock y la orden queda recibida parcial', async () => {
+      const pend = await docs.ordersApi.pendingLines(ctx.order1!, 'receipt');
+      expect(D(pend[0]!.pending)).toBe(10);
+      await expect(docs.receiptsApi.create({ order_id: ctx.order1!, lines: [{ order_line_id: ctx.line1!, quantity: '11' }] })).rejects.toMatchObject({ status: 422 });
+      const r = await docs.receiptsApi.create({ order_id: ctx.order1!, date: new Date().toISOString().slice(0, 10), supplier_delivery_note: 'ZZ-ALB', lines: [{ order_line_id: ctx.line1!, quantity: '4' }] });
+      expect(r.status).toBe('draft');
+      const v = await docs.receiptsApi.validate(r.id, r.version);
+      expect(v.status).toBe('validated');
+      ctx.receipt1 = r.id;
+      ctx.rline1 = v.lines[0]!.id;
+      const o = await docs.ordersApi.get(ctx.order1!);
+      expect(o.status).toBe('received_partial');
+      expect(o.receipt_status).toBe('partial');
+      expect(D(o.lines[0]!.qty_received)).toBe(4);
+      const st = await docs.stockApi.list({ page: 1, page_size: 10, filters: { product_id: ctx.product! } });
+      expect(st.items).toHaveLength(1);
+      expect(D(st.items[0]!.on_hand)).toBe(4);
+      expect(D(st.items[0]!.avg_cost)).toBe(10);
+    });
+
+    it('segunda orden a otro precio: el coste medio se recalcula ((4×10 + 4×20)/8 = 15)', async () => {
+      const o = await makeOrder('20.00', '4');
+      const c = await docs.ordersApi.confirm(o.id, o.version);
+      const r = await docs.receiptsApi.create({ order_id: o.id, date: new Date().toISOString().slice(0, 10) });
+      const v = await docs.receiptsApi.validate(r.id, r.version);
+      ctx.receipt2 = v.id;
+      ctx.rline2 = v.lines[0]!.id;
+      ctx.order2 = c.id;
+      const st = await docs.stockApi.list({ page: 1, page_size: 10, filters: { product_id: ctx.product! } });
+      expect(D(st.items[0]!.on_hand)).toBe(8);
+      expect(D(st.items[0]!.avg_cost)).toBe(15);
+      const p = await api.productsApi.get(ctx.product!);
+      expect(D(p.stock_summary?.on_hand)).toBe(8);
+    });
+
+    it('kardex: dos entradas con saldo acumulado 4 y 8; la recepción aparece como origen', async () => {
+      const k = await docs.stockApi.kardex(ctx.product!, { warehouse_id: ctx.wh });
+      expect(k.rows.map((r) => D(r.balance_qty))).toEqual([4, 8]);
+      expect(k.rows[0]!.move.source.type).toBe('purchase_receipt');
+      expect(D(k.rows[1]!.avg_cost_after)).toBe(15);
+      const rel = await docs.relatedApi.get('purchase_order', ctx.order1!);
+      expect(rel.targets.some((t) => t.id === ctx.receipt1)).toBe(true);
+    });
+
+    it('factura de proveedor desde la recepción: borrador sin número, duplicado rechazado, confirmar', async () => {
+      const num = `ZZ-${sfx}`;
+      const inv = await docs.supplierInvoicesApi.generate({ source_type: 'receipt', source_ids: [ctx.receipt1!], lines: [{ source_line_id: ctx.rline1!, quantity: '4' }], supplier_invoice_number: num, date: new Date().toISOString().slice(0, 10) });
+      expect(inv.status).toBe('draft');
+      expect(inv.number).toBeNull();
+      expect(D(inv.totals.subtotal)).toBe(40);
+      // no se puede facturar más de lo recibido
+      await expect(docs.supplierInvoicesApi.generate({ source_type: 'receipt', source_ids: [ctx.receipt1!], lines: [{ source_line_id: ctx.rline1!, quantity: '5' }], supplier_invoice_number: `${num}-X`, date: new Date().toISOString().slice(0, 10) })).rejects.toMatchObject({ status: 422 });
+      const c = await docs.supplierInvoicesApi.confirm(inv.id, inv.version);
+      expect(c.status).toBe('confirmed');
+      expect(c.internal_number).toBeTruthy();
+      expect(c.installments.length).toBeGreaterThan(0);
+      expect(D(c.amount_residual)).toBe(D(c.totals.total));
+      expect(c.payment_status).toBe('pending');
+      await expect(docs.supplierInvoicesApi.update(c.id, { version: c.version, notes: 'x' })).rejects.toMatchObject({ status: 409 });
+      // número de proveedor duplicado (ya hay una confirmada con ese número): falla al crear o al confirmar
+      const dup = await docs.supplierInvoicesApi.generate({ source_type: 'receipt', source_ids: [ctx.receipt2!], lines: [{ source_line_id: ctx.rline2!, quantity: '4' }], supplier_invoice_number: num, date: new Date().toISOString().slice(0, 10) }).then(
+        async (d) => {
+          ctx.dupDraft = d.id;
+          return docs.supplierInvoicesApi.confirm(d.id, d.version).catch((e: unknown) => e);
+        },
+        (e: unknown) => e,
+      );
+      expect(dup).toMatchObject({ status: 409, code: 'DUPLICATE_SUPPLIER_INVOICE' });
+      ctx.invoice = c.id;
+      if (ctx.dupDraft) await docs.supplierInvoicesApi.remove(ctx.dupDraft);
+    });
+
+    it('pago parcial: la factura pasa a parcial; pagar de más, cobros y anular con pagos se rechazan; anular el pago la reabre', async () => {
+      const inv = await docs.supplierInvoicesApi.get(ctx.invoice!);
+      const total = D(inv.totals.total);
+      const items = await docs.paymentsApi.openItems('outbound', ctx.supplier!);
+      const item = items.find((i) => i.document.id === ctx.invoice);
+      expect(item).toBeTruthy();
+      const half = (total / 2).toFixed(2);
+      const pay = await docs.paymentsApi.create({ direction: 'outbound', partner_id: ctx.supplier!, amount: half, payment_method_id: ctx.method!, date: new Date().toISOString().slice(0, 10), allocations: [{ document_type: 'supplier_invoice', document_id: ctx.invoice!, amount: half }] });
+      expect(pay.status).toBe('posted');
+      const after = await docs.supplierInvoicesApi.get(ctx.invoice!);
+      expect(after.payment_status).toBe('partial');
+      expect(D(after.amount_paid)).toBe(D(half));
+      expect(D(after.amount_residual)).toBeCloseTo(total - D(half), 2);
+      const over = (total).toFixed(2);
+      await expect(docs.paymentsApi.create({ direction: 'outbound', partner_id: ctx.supplier!, amount: over, payment_method_id: ctx.method!, allocations: [{ document_type: 'supplier_invoice', document_id: ctx.invoice!, amount: over }] })).rejects.toMatchObject({ status: 409, code: 'AMOUNT_EXCEEDS_RESIDUAL' });
+      await expect(docs.paymentsApi.create({ direction: 'inbound', partner_id: ctx.supplier!, amount: '1', payment_method_id: ctx.method!, allocations: [{ document_type: 'supplier_invoice', document_id: ctx.invoice!, amount: '1' }] })).rejects.toMatchObject({ status: 422, errors: [{ field: 'direction', code: 'DIRECTION_NOT_SUPPORTED' }] });
+      await expect(docs.supplierInvoicesApi.cancel(ctx.invoice!, after.version, 'ZZ-TEST motivo')).rejects.toMatchObject({ status: 409, code: 'INVOICE_HAS_PAYMENTS' });
+      const list = await docs.paymentsApi.list({ page: 1, page_size: 5, filters: { direction: 'outbound', partner_id: ctx.supplier! } });
+      expect(list.items.some((i) => i.id === pay.id)).toBe(true);
+      const cancelled = await docs.paymentsApi.cancel(pay.id, pay.version, 'ZZ-TEST anulación');
+      expect(cancelled.status).toBe('cancelled');
+      const reopened = await docs.supplierInvoicesApi.get(ctx.invoice!);
+      expect(reopened.payment_status).toBe('pending');
+      expect(D(reopened.amount_paid)).toBe(0);
+    });
+
+    it('cerrar una orden recibida por completo no está permitido; cerrar la parcial con motivo sí', async () => {
+      await expect(docs.ordersApi.close(ctx.order2!, (await docs.ordersApi.get(ctx.order2!)).version, 'ZZ-TEST')).rejects.toMatchObject({ status: 409 });
+      const o = await docs.ordersApi.get(ctx.order1!);
+      const closed = await docs.ordersApi.close(o.id, o.version, 'ZZ-TEST resto no llegará');
+      expect(closed.status).toBe('closed');
+    });
+
+    it('ajuste de stock: borrador -> confirmar aplica el movimiento (stock 8 -> 13)', async () => {
+      const adj = await docs.adjustmentsApi.create({ warehouse_id: ctx.wh!, reason: 'ZZ-TEST recuento', lines: [{ product_id: ctx.product!, quantity_delta: '5' }] });
+      expect(adj.status).toBe('draft');
+      const c = await docs.adjustmentsApi.confirm(adj.id, adj.version);
+      expect(c.status).toBe('confirmed');
+      const st = await docs.stockApi.list({ page: 1, page_size: 10, filters: { product_id: ctx.product! } });
+      expect(D(st.items[0]!.on_hand)).toBe(13);
+      await expect(docs.adjustmentsApi.update(adj.id, { version: c.version, reason: 'otro motivo' })).rejects.toMatchObject({ status: 409 });
+      const list = await docs.adjustmentsApi.list({ page: 1, page_size: 5, filters: { status: 'confirmed', warehouse_id: ctx.wh! } });
+      expect(list.items.map((i) => i.id)).toContain(adj.id);
+    });
+
+    it('ajuste que dejaría el stock negativo: 409 INSUFFICIENT_STOCK con error por línea; el stock no cambia', async () => {
+      const adj = await docs.adjustmentsApi.create({ warehouse_id: ctx.wh!, reason: 'ZZ-TEST merma excesiva', lines: [{ product_id: ctx.product!, quantity_delta: '-100' }] });
+      const err = await docs.adjustmentsApi.confirm(adj.id, adj.version).catch((e: unknown) => e);
+      expect(err).toMatchObject({ status: 409, code: 'INSUFFICIENT_STOCK' });
+      expect((err as { errors: { field: string }[] }).errors[0]?.field).toMatch(/^lines\[0\]/);
+      const st = await docs.stockApi.list({ page: 1, page_size: 10, filters: { product_id: ctx.product! } });
+      expect(D(st.items[0]!.on_hand)).toBe(13);
+      const fresh = await docs.adjustmentsApi.get(adj.id);
+      const cancelled = await docs.adjustmentsApi.cancel(fresh.id, fresh.version);
+      expect(cancelled.status).toBe('cancelled');
+    });
+
+    it('listados con los parámetros que usa la UI (orden, búsqueda, filtros de estado) y datos demo', async () => {
+      const base = { page: 1, page_size: 25 };
+      const orders = await docs.ordersApi.list({ ...base, sort: '-date', q: 'OC', filters: { status: 'confirmed' } });
+      expect(orders.total).toBeGreaterThanOrEqual(0);
+      expect((await docs.ordersApi.list({ ...base, sort: 'expected_date', filters: {} })).items.length).toBeGreaterThan(0);
+      expect((await docs.receiptsApi.list({ ...base, filters: { status: 'validated' } })).items.every((r) => r.status === 'validated')).toBe(true);
+      expect((await docs.supplierInvoicesApi.list({ ...base, sort: '-due_date', filters: { payment_status: 'overdue' } })).total).toBeGreaterThanOrEqual(0);
+      expect((await docs.paymentsApi.list({ ...base, filters: { direction: 'outbound' } })).total).toBeGreaterThan(0);
+      expect((await docs.stockApi.moves({ ...base, filters: { move_type: 'purchase_in' } })).items.length).toBeGreaterThan(0);
+      expect((await docs.stockApi.list({ ...base, q: 'LAP', filters: { only_with_stock: 'true' } })).items.length).toBeGreaterThanOrEqual(0);
+      expect((await docs.adjustmentsApi.list({ ...base, filters: { status: 'draft' } })).total).toBeGreaterThanOrEqual(0);
+      const o = await docs.ordersApi.get(ctx.order2!);
+      expect((await docs.ordersApi.pendingLines(o.id, 'invoice'))[0]?.pending).toBeDefined();
+      for (const [type, id] of [['purchase_receipt', ctx.receipt1], ['supplier_invoice', ctx.invoice], ['purchase_order', ctx.order2]] as const) {
+        const r = await docs.relatedApi.get(type, id!);
+        expect(r.origin.length + r.targets.length).toBeGreaterThan(0);
+      }
+    });
+
+    it('limpieza: producto y almacén de prueba quedan desactivados cuando es posible', async () => {
+      const p = await api.productsApi.get(ctx.product!);
+      await api.productsApi.deactivate(p.id, p.version).catch(() => undefined);
+      expect(true).toBe(true);
+    });
   });
 
   it('logout invalida la sesión', async () => {

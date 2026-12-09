@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { productsApi } from '@/api/endpoints';
 import { isApiError } from '@/api/http';
 import type { ProductOut } from '@/api/types';
-import type { DocLineIn, DocLineOut } from '@/api/manual/types';
+import type { DocLineIn, PurchaseOrderLineOut, SupplierInvoiceLineOut } from '@/api/docs';
 import type { TaxRef } from '@/shared/documents/calc';
 import { emptyLine, newLineKey, type EditorLine, type LineProductService, type UomOpt } from '@/shared/documents/lineTypes';
 import { useTaxes, useUoms } from '@/modules/masterdata/lookups';
@@ -56,7 +56,7 @@ export function usePurchaseProductService(taxRefs: Map<string, TaxRef>, uomOpts:
   }, [taxRefs, uomOpts]);
 }
 
-export function lineOutToEditor(l: DocLineOut & { qty_received?: string; qty_invoiced?: string }, uomOpts: UomOpt[]): EditorLine {
+export function lineOutToEditor(l: PurchaseOrderLineOut | SupplierInvoiceLineOut, uomOpts: UomOpt[]): EditorLine {
   return {
     key: newLineKey(),
     id: l.id,
@@ -69,7 +69,7 @@ export function lineOutToEditor(l: DocLineOut & { qty_received?: string; qty_inv
     unit_price: l.unit_price,
     discount_percent: l.discount_percent,
     taxes: l.taxes.map((t) => ({ id: t.tax_id, name: t.name, rate: t.rate })),
-    tracking: { received: l.qty_received ?? '0', invoiced: l.qty_invoiced ?? '0' },
+    tracking: 'qty_received' in l ? { received: l.qty_received, invoiced: l.qty_invoiced } : undefined,
   };
 }
 

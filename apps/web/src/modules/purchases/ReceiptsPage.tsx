@@ -1,7 +1,7 @@
 import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { receiptsApi } from '@/api/manual/client';
-import type { ReceiptListItem } from '@/api/manual/types';
+import { receiptsApi } from '@/api/docs';
+import type { ReceiptListItem } from '@/api/docs';
 import { DataTable, type DataTableColumn } from '@/shared/components/DataTable';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { DateText } from '@/shared/components/ValueText';

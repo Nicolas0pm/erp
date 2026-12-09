@@ -1,5 +1,5 @@
 import Big from 'big.js';
-import type { OpenItem } from '@/api/manual/types';
+import type { OpenItem } from '@/api/docs';
 import '@/shared/lib/money';
 
 /** Reparte `amount` entre las partidas abiertas, de la más antigua (vencimiento) a la más reciente, sin pasar del pendiente. */

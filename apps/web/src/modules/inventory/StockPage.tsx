@@ -1,8 +1,8 @@
 import { Text } from '@mantine/core';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
-import { stockApi } from '@/api/manual/client';
-import type { StockRow } from '@/api/manual/types';
+import { stockApi } from '@/api/docs';
+import type { StockRow } from '@/api/docs';
 import { DataTable, type DataTableColumn } from '@/shared/components/DataTable';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { Money, Qty } from '@/shared/components/ValueText';

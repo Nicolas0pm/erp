@@ -1,8 +1,8 @@
 import { Anchor, Text } from '@mantine/core';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { stockApi } from '@/api/manual/client';
-import type { StockMoveOut } from '@/api/manual/types';
+import { stockApi } from '@/api/docs';
+import type { StockMoveOut } from '@/api/docs';
 import { DataTable, type DataTableColumn } from '@/shared/components/DataTable';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { DateText, Money, Qty } from '@/shared/components/ValueText';

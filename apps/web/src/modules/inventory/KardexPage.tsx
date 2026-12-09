@@ -2,7 +2,7 @@ import { Alert, Anchor, Group, Pagination, Select, Stack, Table, Text } from '@m
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { stockApi } from '@/api/manual/client';
+import { stockApi } from '@/api/docs';
 import { DateField } from '@/shared/components/DateFields';
 import { EmptyState, ErrorState, TableSkeleton } from '@/shared/components/states';
 import { Money, Qty, DateText } from '@/shared/components/ValueText';
@@ -44,7 +44,7 @@ export function KardexPage() {
   });
   const k = q.data;
   const pages = Math.max(1, Math.ceil((k?.total ?? 0) / PAGE_SIZE));
-  const showCost = k?.rows.some((r) => r.avg_cost_after !== undefined) ?? false;
+  const showCost = k?.rows.some((r) => r.avg_cost_after != null) ?? false;
 
   if (isApiError(q.error) && q.error.code === 'PRODUCT_IS_SERVICE') {
     return <Alert color="gray" role="status">{t('kardex.service')}</Alert>;
@@ -62,7 +62,7 @@ export function KardexPage() {
           <DateField label={t('kardex.to')} value={to || null} onChange={(v) => set('date_to', v)} format={f.dateFormat} />
           {k && (
             <Text size="sm" c="dimmed" ml="auto" data-testid="kardex-opening">
-              {t('kardex.opening')}: <Qty fixed value={k.opening.quantity} />{k.opening.value !== undefined && <> · <Money value={k.opening.value} /></>}
+              {t('kardex.opening')}: <Qty fixed value={k.opening.quantity} />{k.opening.value != null && <> · <Money value={k.opening.value} /></>}
             </Text>
           )}
         </Group>
@@ -94,7 +94,7 @@ export function KardexPage() {
                       <Table.Td ta="right" c={hasIn ? 'var(--erp-success-fg)' : undefined}>{hasIn ? <>+<Qty fixed value={r.qty_in} /></> : '—'}</Table.Td>
                       <Table.Td ta="right" c={hasOut ? 'var(--erp-danger-fg)' : undefined}>{hasOut ? <>−<Qty fixed value={r.qty_out} /></> : '—'}</Table.Td>
                       <Table.Td ta="right"><Qty fixed value={r.balance_qty} /></Table.Td>
-                      {showCost && <><Table.Td ta="right">{r.avg_cost_after !== undefined ? <Money value={r.avg_cost_after} decimals={4} /> : ''}</Table.Td><Table.Td ta="right">{r.balance_value !== undefined ? <Money value={r.balance_value} /> : ''}</Table.Td></>}
+                      {showCost && <><Table.Td ta="right">{r.avg_cost_after != null ? <Money value={r.avg_cost_after} decimals={4} /> : ''}</Table.Td><Table.Td ta="right">{r.balance_value != null ? <Money value={r.balance_value} /> : ''}</Table.Td></>}
                     </Table.Tr>
                   );
                 })}

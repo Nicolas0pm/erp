@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { OpenItem } from '@/api/manual/types';
+import type { OpenItem } from '@/api/docs';
 import { autoAllocate, sumAllocation } from './allocation';
 
 const item = (id: string, due: string, residual: string): OpenItem => ({

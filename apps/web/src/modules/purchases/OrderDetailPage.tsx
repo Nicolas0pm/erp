@@ -6,8 +6,8 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { companyApi } from '@/api/endpoints';
 import { isApiError } from '@/api/http';
-import { ordersApi, receiptsApi, relatedApi, supplierInvoicesApi } from '@/api/manual/client';
-import type { PurchaseOrderIn, PurchaseOrderOut } from '@/api/manual/types';
+import { ordersApi, receiptsApi, relatedApi, supplierInvoicesApi } from '@/api/docs';
+import type { PurchaseOrderIn, PurchaseOrderOut } from '@/api/docs';
 import { useSession } from '@/app/session-context';
 import { ConflictDialog } from '@/shared/components/ConflictDialog';
 import { useConfirm } from '@/shared/components/ConfirmDialog';
@@ -186,7 +186,7 @@ function OrderEditor({ doc, onReload }: { doc: PurchaseOrderOut | null; onReload
   const menu: DocAction[] = doc
     ? [
         ...(doc.status === 'confirmed' || doc.status === 'received_partial' ? [invoiceAct] : []),
-        { key: 'close', label: doc.status === 'received' ? t('orders.actions.close') : t('orders.actions.markReceived'), hidden: !['confirmed', 'received_partial', 'received'].includes(doc.status) || !can('purchasing.order.approve'), onClick: () => setCloseOpen(true) },
+        { key: 'close', label: t('orders.actions.markReceived'), hidden: !['confirmed', 'received_partial'].includes(doc.status) || !can('purchasing.order.approve'), onClick: () => setCloseOpen(true) },
         { key: 'cancel', label: t('orders.actions.cancel'), danger: true, hidden: !['draft', 'confirmed'].includes(doc.status) || !can('purchasing.order.cancel'), disabled: hasReceipts, disabledReason: t('orders.cancelBlocked'), onClick: () => setCancelOpen(true) },
       ]
     : [];

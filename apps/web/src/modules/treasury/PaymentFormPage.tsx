@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/http';
-import { paymentsApi } from '@/api/manual/client';
+import { paymentsApi } from '@/api/docs';
 import { useSession } from '@/app/session-context';
 import { DateField } from '@/shared/components/DateFields';
 import { DecimalInput, MoneyInput } from '@/shared/components/DecimalInputs';
@@ -85,7 +85,9 @@ export function PaymentFormPage() {
     } catch (e) {
       const s = splitServerErrors(e, code);
       setErrors(s.fields);
-      if (Object.keys(s.fields).length === 0) setFormError(isApiError(e) ? errorMessage(tc, e) : tc('errors.generic'));
+      const own = s.fields.direction ?? s.fields.allocations;
+      if (own) setFormError(own);
+      else if (Object.keys(s.fields).length === 0) setFormError(isApiError(e) ? errorMessage(tc, e) : tc('errors.generic'));
     } finally {
       setSaving(false);
     }

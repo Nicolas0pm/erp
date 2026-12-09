@@ -2,8 +2,8 @@ import { Button, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { supplierInvoicesApi } from '@/api/manual/client';
-import type { DocListItem } from '@/api/manual/types';
+import { supplierInvoicesApi } from '@/api/docs';
+import type { SupplierInvoiceListItem } from '@/api/docs';
 import { DataTable, type DataTableColumn } from '@/shared/components/DataTable';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { DateText, Money } from '@/shared/components/ValueText';
@@ -14,7 +14,7 @@ export function InvoicesPage() {
   const { t } = useTranslation('docs');
   const { t: tc } = useTranslation();
   const { can } = usePermissions();
-  const columns: DataTableColumn<DocListItem>[] = [
+  const columns: DataTableColumn<SupplierInvoiceListItem>[] = [
     { id: 'number', header: t('invoices.internalNumber'), meta: { sortKey: 'number' }, cell: ({ row }) => <Text fw={500}>{row.original.number ?? t('list.noNumber')}</Text> },
     { id: 'supplierNumber', header: t('invoices.supplierNumber'), cell: ({ row }) => row.original.supplier_invoice_number ?? '' },
     { id: 'date', header: t('list.date'), meta: { sortKey: 'date', type: 'date' }, cell: ({ row }) => <DateText value={row.original.date} /> },
@@ -32,7 +32,7 @@ export function InvoicesPage() {
         breadcrumbs={[{ label: tc('nav.groups.purchases') }, { label: t('invoices.title') }]}
         actions={can('purchasing.invoice.create') ? <Button component={Link} to="/purchases/invoices/new" leftSection={<IconPlus size={16} aria-hidden />}>{t('invoices.new')}</Button> : undefined}
       />
-      <DataTable<DocListItem>
+      <DataTable<SupplierInvoiceListItem>
         queryKey="supplier-invoices"
         caption={t('invoices.title')}
         columns={columns}

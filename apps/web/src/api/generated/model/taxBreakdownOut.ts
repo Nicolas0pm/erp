@@ -6,8 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface InstallmentOut {
+export interface TaxBreakdownOut {
   /** @pattern ^-?\d+(\.\d+)?$ */
   amount: string;
-  due_date: string;
+  /** @pattern ^-?\d+(\.\d+)?$ */
+  base: string;
+  name: string;
+  /** @pattern ^-?\d+(\.\d+)?$ */
+  rate: string;
+  tax_id: string;
 }

@@ -9,7 +9,7 @@ import type {
   CurrencyEnabledIn,
   CurrencyOut,
   CurrencyRateOnParams,
-  InstallmentOut,
+  ErpModulesMasterdataSchemasInstallmentOut,
   ListCurrenciesParams,
   ListCurrencyRatesParams,
   ListTaxesParams,
@@ -232,7 +232,7 @@ export const simulatePaymentTerm = (
     termId: string,
     params: SimulatePaymentTermParams,
  ) => {
-      return orvalMutator<InstallmentOut[]>(
+      return orvalMutator<ErpModulesMasterdataSchemasInstallmentOut[]>(
       {url: `/api/v1/payment-terms/${termId}/simulate`, method: 'GET',
         params
     },

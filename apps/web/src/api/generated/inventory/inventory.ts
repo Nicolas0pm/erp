@@ -6,7 +6,22 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  AdjustmentIn,
+  AdjustmentOut,
+  AdjustmentPatch,
+  ExportAdjustmentsParams,
+  ExportMovesParams,
+  ExportStockParams,
+  GetKardexParams,
+  IntegrityOut,
+  KardexOut,
+  ListAdjustmentsParams,
+  ListMovesParams,
+  ListStockParams,
   ListWarehousesParams,
+  PageAdjustmentListItem,
+  PageStockMoveOut,
+  PageStockRow,
   VersionIn,
   WarehouseCreate,
   WarehouseOut,
@@ -17,6 +32,168 @@ import { orvalMutator } from '../../http';
 
 
 
+  /**
+ * @summary Listar ajustes de inventario
+ */
+export const listAdjustments = (
+    params?: ListAdjustmentsParams,
+ ) => {
+      return orvalMutator<PageAdjustmentListItem>(
+      {url: `/api/v1/inventory/adjustments`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
+ * @summary Crear ajuste (borrador)
+ */
+export const createAdjustment = (
+    adjustmentIn: AdjustmentIn,
+ ) => {
+      return orvalMutator<AdjustmentOut>(
+      {url: `/api/v1/inventory/adjustments`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: adjustmentIn
+    },
+      );
+    }
+  /**
+ * @summary Exportar ajustes (CSV)
+ */
+export const exportAdjustments = (
+    params?: ExportAdjustmentsParams,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/v1/inventory/adjustments/export`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
+ * @summary Detalle de ajuste
+ */
+export const getAdjustment = (
+    adjustmentId: string,
+ ) => {
+      return orvalMutator<AdjustmentOut>(
+      {url: `/api/v1/inventory/adjustments/${adjustmentId}`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * @summary Modificar ajuste en borrador
+ */
+export const updateAdjustment = (
+    adjustmentId: string,
+    adjustmentPatch: AdjustmentPatch,
+ ) => {
+      return orvalMutator<AdjustmentOut>(
+      {url: `/api/v1/inventory/adjustments/${adjustmentId}`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: adjustmentPatch
+    },
+      );
+    }
+  /**
+ * @summary Cancelar ajuste en borrador
+ */
+export const cancelAdjustment = (
+    adjustmentId: string,
+    versionIn: VersionIn,
+ ) => {
+      return orvalMutator<AdjustmentOut>(
+      {url: `/api/v1/inventory/adjustments/${adjustmentId}/cancel`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: versionIn
+    },
+      );
+    }
+  /**
+ * @summary Aprobar y aplicar ajuste
+ */
+export const confirmAdjustment = (
+    adjustmentId: string,
+    versionIn: VersionIn,
+ ) => {
+      return orvalMutator<AdjustmentOut>(
+      {url: `/api/v1/inventory/adjustments/${adjustmentId}/confirm`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: versionIn
+    },
+      );
+    }
+  /**
+ * @summary Comprobar saldos contra movimientos
+ */
+export const integrityCheck = (
+
+ ) => {
+      return orvalMutator<IntegrityOut>(
+      {url: `/api/v1/inventory/integrity-check`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * @summary Movimientos de stock
+ */
+export const listMoves = (
+    params?: ListMovesParams,
+ ) => {
+      return orvalMutator<PageStockMoveOut>(
+      {url: `/api/v1/inventory/moves`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
+ * @summary Exportar movimientos (CSV)
+ */
+export const exportMoves = (
+    params?: ExportMovesParams,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/v1/inventory/moves/export`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
+ * @summary Kardex de un producto
+ */
+export const getKardex = (
+    productId: string,
+    params?: GetKardexParams,
+ ) => {
+      return orvalMutator<KardexOut>(
+      {url: `/api/v1/inventory/products/${productId}/kardex`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
+ * @summary Existencias por producto y almacen
+ */
+export const listStock = (
+    params?: ListStockParams,
+ ) => {
+      return orvalMutator<PageStockRow>(
+      {url: `/api/v1/inventory/stock`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
+ * @summary Exportar existencias (CSV)
+ */
+export const exportStock = (
+    params?: ExportStockParams,
+ ) => {
+      return orvalMutator<void>(
+      {url: `/api/v1/inventory/stock/export`, method: 'GET',
+        params
+    },
+      );
+    }
   /**
  * @summary Almacenes
  */
@@ -95,7 +272,20 @@ export const deactivateWarehouse = (
     },
       );
     }
-  export type ListWarehousesResult = NonNullable<Awaited<ReturnType<typeof listWarehouses>>>
+  export type ListAdjustmentsResult = NonNullable<Awaited<ReturnType<typeof listAdjustments>>>
+export type CreateAdjustmentResult = NonNullable<Awaited<ReturnType<typeof createAdjustment>>>
+export type ExportAdjustmentsResult = NonNullable<Awaited<ReturnType<typeof exportAdjustments>>>
+export type GetAdjustmentResult = NonNullable<Awaited<ReturnType<typeof getAdjustment>>>
+export type UpdateAdjustmentResult = NonNullable<Awaited<ReturnType<typeof updateAdjustment>>>
+export type CancelAdjustmentResult = NonNullable<Awaited<ReturnType<typeof cancelAdjustment>>>
+export type ConfirmAdjustmentResult = NonNullable<Awaited<ReturnType<typeof confirmAdjustment>>>
+export type IntegrityCheckResult = NonNullable<Awaited<ReturnType<typeof integrityCheck>>>
+export type ListMovesResult = NonNullable<Awaited<ReturnType<typeof listMoves>>>
+export type ExportMovesResult = NonNullable<Awaited<ReturnType<typeof exportMoves>>>
+export type GetKardexResult = NonNullable<Awaited<ReturnType<typeof getKardex>>>
+export type ListStockResult = NonNullable<Awaited<ReturnType<typeof listStock>>>
+export type ExportStockResult = NonNullable<Awaited<ReturnType<typeof exportStock>>>
+export type ListWarehousesResult = NonNullable<Awaited<ReturnType<typeof listWarehouses>>>
 export type CreateWarehouseResult = NonNullable<Awaited<ReturnType<typeof createWarehouse>>>
 export type GetWarehouseResult = NonNullable<Awaited<ReturnType<typeof getWarehouse>>>
 export type UpdateWarehouseResult = NonNullable<Awaited<ReturnType<typeof updateWarehouse>>>

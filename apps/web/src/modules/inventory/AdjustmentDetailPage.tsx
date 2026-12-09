@@ -7,8 +7,8 @@ import { useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { productsApi } from '@/api/endpoints';
 import { isApiError } from '@/api/http';
-import { adjustmentsApi, relatedApi, stockApi } from '@/api/manual/client';
-import type { AdjustmentIn, AdjustmentOut } from '@/api/manual/types';
+import { adjustmentsApi, relatedApi, stockApi } from '@/api/docs';
+import type { AdjustmentIn, AdjustmentOut } from '@/api/docs';
 import { useSession } from '@/app/session-context';
 import { ConflictDialog } from '@/shared/components/ConflictDialog';
 import { useConfirm } from '@/shared/components/ConfirmDialog';
@@ -82,7 +82,7 @@ function AdjustmentEditor({ doc, onReload }: { doc: AdjustmentOut | null; onRelo
   const [date, setDate] = useState(doc?.date ?? todayIn(me.active_company.timezone));
   const [reason, setReason] = useState(doc?.reason ?? '');
   const [lines, setLines] = useState<AdjLine[]>(() =>
-    (doc?.lines ?? []).map((l) => ({ key: nextKey(), id: l.id, product_id: l.product_id, label: l.product ? `${l.product.sku} · ${l.product.name}` : '', delta: l.quantity_delta, unit_cost: l.unit_cost ?? '', note: l.note ?? '' })),
+    (doc?.lines ?? []).map((l) => ({ key: nextKey(), id: l.id, product_id: l.product.id, label: `${l.product.sku} · ${l.product.name}`, delta: l.quantity_delta, unit_cost: l.unit_cost ?? '', note: l.note ?? '' })),
   );
   const snapshot = () => JSON.stringify({ warehouseId, date, reason, lines: lines.map((l) => ({ ...l, key: '' })) });
   const [initial] = useState(snapshot);

@@ -2,8 +2,8 @@ import { Button, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { ordersApi } from '@/api/manual/client';
-import type { DocListItem } from '@/api/manual/types';
+import { ordersApi } from '@/api/docs';
+import type { PurchaseOrderListItem } from '@/api/docs';
 import { DataTable, type DataTableColumn } from '@/shared/components/DataTable';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { DateText, Money } from '@/shared/components/ValueText';
@@ -16,7 +16,7 @@ export function OrdersPage() {
   const { t } = useTranslation('docs');
   const { t: tc } = useTranslation();
   const { can } = usePermissions();
-  const columns: DataTableColumn<DocListItem>[] = [
+  const columns: DataTableColumn<PurchaseOrderListItem>[] = [
     { id: 'number', header: t('list.number'), meta: { sortKey: 'number' }, cell: ({ row }) => <Text fw={500}>{row.original.number ?? t('list.noNumber')}</Text> },
     { id: 'date', header: t('list.date'), meta: { sortKey: 'date', type: 'date' }, cell: ({ row }) => <DateText value={row.original.date} /> },
     { id: 'supplier', header: t('orders.supplier'), cell: ({ row }) => row.original.partner?.name ?? '' },
@@ -33,7 +33,7 @@ export function OrdersPage() {
         breadcrumbs={[{ label: tc('nav.groups.purchases') }, { label: t('orders.title') }]}
         actions={can('purchasing.order.create') ? <Button component={Link} to="/purchases/orders/new" leftSection={<IconPlus size={16} aria-hidden />}>{t('orders.new')}</Button> : undefined}
       />
-      <DataTable<DocListItem>
+      <DataTable<PurchaseOrderListItem>
         queryKey="purchase-orders"
         caption={t('orders.title')}
         columns={columns}
