@@ -1,0 +1,1060 @@
+<!doctype html>
+<html lang="es" data-mantine-color-scheme="light" data-erp-density="normal">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ERP — Prototipo de interfaz</title>
+<meta name="color-scheme" content="light dark">
+<script>
+/* Aplica el esquema y la densidad antes de pintar (evita parpadeo). Tolera localStorage bloqueado. */
+(function () {
+  var r = document.documentElement, s = null, d = null;
+  try { s = localStorage.getItem('erp-scheme'); d = localStorage.getItem('erp-density'); } catch (e) {}
+  if (!s) s = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  r.setAttribute('data-mantine-color-scheme', s);
+  if (d) r.setAttribute('data-erp-density', d);
+})();
+</script>
+<style>
+/* ERP — tokens de diseño (fuente única). Ver docs/07-diseno-ui.md §3.
+   Los contrastes de cada par texto/fondo están verificados en el documento (WCAG 2.1 AA).
+   Se carga DESPUÉS de @mantine/core/styles.css y se enlaza con
+   cssVariablesResolver (theme.ts). El esquema oscuro se activa con data-mantine-color-scheme="dark". */
+
+:root {
+  /* ---------- Tipografía ---------- */
+  --erp-font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --erp-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --erp-fs-xs: 0.75rem;     /* 12 */
+  --erp-fs-sm: 0.8125rem;   /* 13  tablas densas, metadatos */
+  --erp-fs-md: 0.875rem;    /* 14  texto base y controles */
+  --erp-fs-lg: 1rem;        /* 16  énfasis, inputs en táctil */
+  --erp-fs-xl: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem);   /* 18-20 título de sección */
+  --erp-fs-2xl: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);     /* 20-24 título de página */
+  --erp-fs-3xl: clamp(1.5rem, 1.25rem + 1vw, 1.875rem);     /* 24-30 cifras de KPI */
+  --erp-lh-tight: 1.25;
+  --erp-lh-base: 1.45;
+  --erp-fw-regular: 400;
+  --erp-fw-medium: 500;
+  --erp-fw-semibold: 600;
+
+  /* ---------- Espaciado (base 4 px) ---------- */
+  --erp-sp-0: 0;
+  --erp-sp-1: 0.25rem;  /* 4  */
+  --erp-sp-2: 0.5rem;   /* 8  */
+  --erp-sp-3: 0.75rem;  /* 12 */
+  --erp-sp-4: 1rem;     /* 16 */
+  --erp-sp-5: 1.5rem;   /* 24 */
+  --erp-sp-6: 2rem;     /* 32 */
+  --erp-sp-7: 3rem;     /* 48 */
+
+  /* ---------- Radios ---------- */
+  --erp-r-xs: 2px;
+  --erp-r-sm: 4px;
+  --erp-r-md: 6px;   /* controles y botones */
+  --erp-r-lg: 8px;   /* tarjetas, paneles */
+  --erp-r-xl: 12px;  /* modales, popovers grandes */
+  --erp-r-pill: 999px;
+
+  /* ---------- Movimiento ---------- */
+  --erp-dur-fast: 120ms;
+  --erp-dur-base: 200ms;
+  --erp-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---------- Capas ---------- */
+  --erp-z-sticky: 100;
+  --erp-z-drawer: 200;
+  --erp-z-modal: 300;
+  --erp-z-popover: 400;
+  --erp-z-toast: 500;
+
+  /* ---------- Estructura (shell) ---------- */
+  --erp-header-h: 52px;
+  --erp-nav-w: 232px;
+  --erp-nav-w-collapsed: 60px;
+  --erp-content-max: 1440px;
+
+  /* ---------- Densidad: normal (por defecto en puntero fino) ---------- */
+  --erp-control-h: 34px;
+  --erp-row-h: 38px;
+  --erp-cell-px: 10px;
+  --erp-page-px: 24px;
+  --erp-gap: 16px;
+  --erp-target-min: 24px; /* WCAG 2.2 AA 2.5.8 */
+}
+/* Densidad compacta (preferencia de usuario) */
+[data-erp-density="compact"] {
+  --erp-control-h: 30px;
+  --erp-row-h: 32px;
+  --erp-cell-px: 8px;
+  --erp-page-px: 16px;
+  --erp-gap: 12px;
+}
+/* Táctil: objetivos de 44 px (tablet y cualquier puntero grueso) */
+@media (pointer: coarse) {
+  :root, [data-erp-density] {
+    --erp-control-h: 44px;
+    --erp-row-h: 48px;
+    --erp-cell-px: 12px;
+    --erp-page-px: 16px;
+    --erp-gap: 16px;
+    --erp-target-min: 44px;
+    --erp-fs-md: 1rem;
+  }
+}
+
+/* ======================= ESQUEMA CLARO ======================= */
+:root,
+[data-mantine-color-scheme="light"] {
+  color-scheme: light;
+
+  --erp-bg-app: #f4f6f9;
+  --erp-bg-surface: #ffffff;
+  --erp-bg-subtle: #eef1f5;        /* cabeceras de tabla, zonas secundarias */
+  --erp-bg-hover: #f0f3f8;
+  --erp-bg-selected: #e3edfc;
+  --erp-bg-overlay: rgba(16, 24, 40, 0.5);
+
+  --erp-border: #dde1e8;           /* decorativo (separadores) */
+  --erp-border-strong: #c6cbd6;
+  --erp-border-input: #7a8294;     /* controles: 3.85:1 sobre blanco */
+
+  --erp-text: #1b1f29;
+  --erp-text-2: #444b5c;
+  --erp-text-dim: #5b6376;
+  --erp-text-placeholder: #6b7387;
+  --erp-text-on-primary: #ffffff;
+  --erp-link: #1d5fc4;
+
+  --erp-primary: #1d5fc4;
+  --erp-primary-hover: #174ca0;
+  --erp-primary-soft: #dce9fd;
+  --erp-focus: #2f76e0;
+
+  /* Navegación lateral (oscura en ambos esquemas) */
+  --erp-nav-bg: #1b2433;
+  --erp-nav-hover: #243049;
+  --erp-nav-active-bg: #2c3b57;
+  --erp-nav-text: #d5d9e2;
+  --erp-nav-dim: #a9b3c6;
+  --erp-nav-active-text: #ffffff;
+  --erp-nav-focus: #a9c7fa;
+
+  /* Semánticos: fg sobre blanco y fg sobre su tinte */
+  --erp-success: #177a3c;  --erp-success-fg: #0f6130;  --erp-success-bg: #d6f2e1;
+  --erp-warning: #8a5a00;  --erp-warning-fg: #7a4b00;  --erp-warning-bg: #fdebc8;
+  --erp-danger: #b42323;   --erp-danger-fg: #9b1c1c;   --erp-danger-bg: #fadcdc;
+  --erp-info: #0e5a74;     --erp-info-fg: #0e5a74;     --erp-info-bg: #d9f0f7;
+  --erp-danger-solid: #c42b2b;   /* botón destructivo, texto blanco 5.63:1 */
+
+  /* Estados de documento: texto / fondo (todos >= 6.3:1) */
+  --erp-st-draft-fg: #444b5c;      --erp-st-draft-bg: #e8ebf0;
+  --erp-st-sent-fg: #0e5a74;       --erp-st-sent-bg: #d9f0f7;
+  --erp-st-confirmed-fg: #174ca0;  --erp-st-confirmed-bg: #dce9fd;
+  --erp-st-partial-fg: #7a4b00;    --erp-st-partial-bg: #fdebc8;
+  --erp-st-delivered-fg: #0b5d5b;  --erp-st-delivered-bg: #d4f1ee;
+  --erp-st-invoiced-fg: #4a2e94;   --erp-st-invoiced-bg: #e7e0fa;
+  --erp-st-paid-fg: #0f6130;       --erp-st-paid-bg: #d6f2e1;
+  --erp-st-overdue-fg: #9b1c1c;    --erp-st-overdue-bg: #fadcdc;
+  --erp-st-expired-fg: #6b3a14;    --erp-st-expired-bg: #f5e4d3;
+  --erp-st-cancelled-fg: #4b5263;  --erp-st-cancelled-bg: #eef0f4;
+  --erp-st-closed-fg: #2e3442;     --erp-st-closed-bg: #dde1e8;
+
+  /* Sombras */
+  --erp-sh-xs: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --erp-sh-sm: 0 1px 3px rgba(16, 24, 40, 0.1), 0 1px 2px rgba(16, 24, 40, 0.06);
+  --erp-sh-md: 0 4px 12px rgba(16, 24, 40, 0.12);   /* menús, popovers */
+  --erp-sh-lg: 0 12px 32px rgba(16, 24, 40, 0.18);  /* modales */
+}
+
+/* ======================= ESQUEMA OSCURO ======================= */
+[data-mantine-color-scheme="dark"] {
+  color-scheme: dark;
+
+  --erp-bg-app: #1a1e28;
+  --erp-bg-surface: #222733;
+  --erp-bg-subtle: #2b303e;
+  --erp-bg-hover: #2b303e;
+  --erp-bg-selected: #173a6e;
+  --erp-bg-overlay: rgba(6, 8, 12, 0.65);
+
+  --erp-border: #343a4a;
+  --erp-border-strong: #454c5e;
+  --erp-border-input: #6a7287;     /* 3.11:1 sobre superficie */
+
+  --erp-text: #e6e9f0;
+  --erp-text-2: #b4bac7;
+  --erp-text-dim: #98a0b0;
+  --erp-text-placeholder: #8e96a8;
+  --erp-text-on-primary: #0c1a33;  /* botón primario oscuro: texto oscuro sobre azul claro */
+  --erp-link: #7cabf7;
+
+  --erp-primary: #7cabf7;
+  --erp-primary-hover: #a9c7fa;
+  --erp-primary-soft: #173a6e;
+  --erp-focus: #a9c7fa;
+
+  --erp-nav-bg: #12151c;
+  --erp-nav-hover: #1c212d;
+  --erp-nav-active-bg: #2a3a5c;
+  --erp-nav-text: #c9ceda;
+  --erp-nav-dim: #98a0b0;
+  --erp-nav-active-text: #ffffff;
+  --erp-nav-focus: #a9c7fa;
+
+  --erp-success: #6fd39a;  --erp-success-fg: #7edba3;  --erp-success-bg: #0f4026;
+  --erp-warning: #f5c760;  --erp-warning-fg: #f5c760;  --erp-warning-bg: #4a3508;
+  --erp-danger: #ff8a8a;   --erp-danger-fg: #ffa3a3;   --erp-danger-bg: #5a1b1b;
+  --erp-info: #8fd6ec;     --erp-info-fg: #8fd6ec;     --erp-info-bg: #12394a;
+  --erp-danger-solid: #ff8a8a;   /* con texto oscuro #1b1f29 */
+
+  --erp-st-draft-fg: #c9ceda;      --erp-st-draft-bg: #343a4a;
+  --erp-st-sent-fg: #8fd6ec;       --erp-st-sent-bg: #12394a;
+  --erp-st-confirmed-fg: #a9c7fa;  --erp-st-confirmed-bg: #173a6e;
+  --erp-st-partial-fg: #f5c760;    --erp-st-partial-bg: #4a3508;
+  --erp-st-delivered-fg: #7fdad3;  --erp-st-delivered-bg: #0f3f3d;
+  --erp-st-invoiced-fg: #c9b8f5;   --erp-st-invoiced-bg: #392466;
+  --erp-st-paid-fg: #7edba3;       --erp-st-paid-bg: #0f4026;
+  --erp-st-overdue-fg: #ffa3a3;    --erp-st-overdue-bg: #5a1b1b;
+  --erp-st-expired-fg: #ebb98a;    --erp-st-expired-bg: #4a2a10;
+  --erp-st-cancelled-fg: #a5acbb;  --erp-st-cancelled-bg: #2b303e;
+  --erp-st-closed-fg: #d5d9e2;     --erp-st-closed-bg: #454c5e;
+
+  --erp-sh-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --erp-sh-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --erp-sh-md: 0 4px 12px rgba(0, 0, 0, 0.55);
+  --erp-sh-lg: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+/* ======================= BASE ======================= */
+body {
+  font-family: var(--erp-font-sans);
+  font-size: var(--erp-fs-md);
+  line-height: var(--erp-lh-base);
+  color: var(--erp-text);
+  background: var(--erp-bg-app);
+  -webkit-font-smoothing: antialiased;
+}
+/* Cifras alineadas en columnas de importes y cantidades */
+.erp-num, td.num, th.num, input.num { font-variant-numeric: tabular-nums; text-align: right; }
+
+/* Foco visible: anillo de 2 px + separación de 2 px (WCAG 2.4.7 / 1.4.11) */
+:focus-visible {
+  outline: 2px solid var(--erp-focus);
+  outline-offset: 2px;
+  border-radius: var(--erp-r-sm);
+}
+.erp-nav :focus-visible { outline-color: var(--erp-nav-focus); }
+
+/* Movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Alto contraste forzado (Windows) */
+@media (forced-colors: active) {
+  .erp-badge { border: 1px solid CanvasText; }
+}
+
+
+/* =====================================================================
+   PROTOTIPO — estilos de componentes (solo usan variables --erp-*)
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; }
+h1, h2, h3, h4 { margin: 0; font-weight: var(--erp-fw-semibold); line-height: var(--erp-lh-tight); }
+h1 { font-size: var(--erp-fs-2xl); }
+h2 { font-size: var(--erp-fs-xl); }
+h3 { font-size: var(--erp-fs-lg); }
+p { margin: 0; }
+a { color: var(--erp-link); text-underline-offset: 2px; }
+button, input, select, textarea { font: inherit; color: inherit; }
+svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+svg.i.s { width: 16px; height: 16px; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.skip { position: absolute; left: 8px; top: -60px; z-index: 1000; background: var(--erp-primary); color: var(--erp-text-on-primary); padding: 8px 12px; border-radius: var(--erp-r-md); }
+.skip:focus { top: 8px; }
+.dim { color: var(--erp-text-dim); }
+.mono { font-family: var(--erp-font-mono); font-size: var(--erp-fs-sm); }
+.right { text-align: right; }
+.row { display: flex; align-items: center; gap: var(--erp-sp-2); }
+.spacer { flex: 1; }
+
+/* ---------- Botones ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: var(--erp-control-h); min-width: var(--erp-target-min);
+  padding: 0 14px; border-radius: var(--erp-r-md); border: 1px solid var(--erp-border-input); background: var(--erp-bg-surface); color: var(--erp-text);
+  font-weight: var(--erp-fw-medium); font-size: var(--erp-fs-md); cursor: pointer; transition: background var(--erp-dur-fast) var(--erp-ease), border-color var(--erp-dur-fast); white-space: nowrap; }
+.btn:hover { background: var(--erp-bg-hover); }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--erp-primary); border-color: var(--erp-primary); color: var(--erp-text-on-primary); }
+.btn.primary:hover { background: var(--erp-primary-hover); border-color: var(--erp-primary-hover); }
+.btn.danger { background: var(--erp-danger-solid); border-color: var(--erp-danger-solid); color: #fff; }
+[data-mantine-color-scheme="dark"] .btn.danger { color: #1b1f29; }
+.btn.subtle { border-color: transparent; background: transparent; }
+.btn.subtle:hover { background: var(--erp-bg-hover); }
+.btn.icon { padding: 0; width: var(--erp-control-h); }
+.btn[disabled], .btn[aria-disabled="true"] { opacity: 1; background: var(--erp-bg-subtle); border-color: var(--erp-border); color: var(--erp-text-dim); cursor: not-allowed; }
+.btn[disabled]:hover { background: var(--erp-bg-subtle); }
+kbd { font-family: var(--erp-font-mono); font-size: var(--erp-fs-xs); padding: 1px 6px; border: 1px solid var(--erp-border-strong); border-bottom-width: 2px; border-radius: var(--erp-r-sm); background: var(--erp-bg-subtle); color: var(--erp-text-2); }
+
+/* ---------- Campos ---------- */
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field > label, .lbl { font-size: var(--erp-fs-sm); font-weight: var(--erp-fw-medium); color: var(--erp-text-2); }
+.in, select.in { width: 100%; min-height: var(--erp-control-h); padding: 0 10px; border: 1px solid var(--erp-border-input); border-radius: var(--erp-r-md);
+  background: var(--erp-bg-surface); color: var(--erp-text); font-size: var(--erp-fs-md); }
+.in::placeholder { color: var(--erp-text-placeholder); }
+.in:hover { border-color: var(--erp-text-dim); }
+.in:focus-visible { outline-offset: 0; border-color: var(--erp-focus); }
+.in[aria-invalid="true"] { border-color: var(--erp-danger); box-shadow: inset 3px 0 0 var(--erp-danger); }
+.in[readonly], .in:disabled { background: var(--erp-bg-subtle); color: var(--erp-text-2); border-color: var(--erp-border); cursor: default; }
+.in.num { font-variant-numeric: tabular-nums; text-align: right; }
+.err { display: flex; gap: 6px; align-items: flex-start; color: var(--erp-danger); font-size: var(--erp-fs-sm); }
+.radio-row { display: flex; gap: var(--erp-sp-4); align-items: center; min-height: var(--erp-control-h); font-size: var(--erp-fs-md); }
+.radio-row label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.radio-row input { width: 16px; height: 16px; accent-color: var(--erp-primary); }
+
+/* ---------- Insignias de estado (icono + texto + color) ---------- */
+.badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: var(--erp-r-xs); font-size: var(--erp-fs-xs); font-weight: var(--erp-fw-medium); line-height: 1.5; white-space: nowrap; }
+.badge svg.i { width: 14px; height: 14px; }
+.st-draft { color: var(--erp-st-draft-fg); background: var(--erp-st-draft-bg); }
+.st-sent { color: var(--erp-st-sent-fg); background: var(--erp-st-sent-bg); }
+.st-confirmed { color: var(--erp-st-confirmed-fg); background: var(--erp-st-confirmed-bg); }
+.st-partial { color: var(--erp-st-partial-fg); background: var(--erp-st-partial-bg); }
+.st-delivered { color: var(--erp-st-delivered-fg); background: var(--erp-st-delivered-bg); }
+.st-invoiced { color: var(--erp-st-invoiced-fg); background: var(--erp-st-invoiced-bg); }
+.st-paid { color: var(--erp-st-paid-fg); background: var(--erp-st-paid-bg); }
+.st-overdue { color: var(--erp-st-overdue-fg); background: var(--erp-st-overdue-bg); }
+.st-expired { color: var(--erp-st-expired-fg); background: var(--erp-st-expired-bg); }
+.st-cancelled { color: var(--erp-st-cancelled-fg); background: var(--erp-st-cancelled-bg); }
+.st-closed { color: var(--erp-st-closed-fg); background: var(--erp-st-closed-bg); }
+.st-pending { color: var(--erp-st-draft-fg); background: var(--erp-st-draft-bg); }
+@media (forced-colors: active) { .badge { border: 1px solid CanvasText; } }
+
+/* ---------- Estructura (shell) ---------- */
+.app { display: grid; grid-template-columns: var(--erp-nav-w) minmax(0, 1fr); grid-template-rows: var(--erp-header-h) 1fr; grid-template-areas: "head head" "nav main"; min-height: 100vh; }
+header.top { grid-area: head; position: sticky; top: 0; z-index: var(--erp-z-sticky); display: flex; align-items: center; gap: var(--erp-sp-3); padding: 0 var(--erp-sp-4);
+  background: var(--erp-bg-surface); border-bottom: 1px solid var(--erp-border); box-shadow: var(--erp-sh-sm); }
+.logo { display: inline-flex; align-items: center; gap: 8px; font-weight: var(--erp-fw-semibold); }
+.logo b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: var(--erp-r-md); background: var(--erp-nav-bg); color: #fff; font-size: 11px; letter-spacing: .5px; }
+[data-mantine-color-scheme="dark"] .logo b { background: var(--erp-primary); color: var(--erp-text-on-primary); }
+.company { max-width: 240px; }
+.company select { padding-right: 24px; }
+.search { position: relative; flex: 1; max-width: 460px; }
+.search button { width: 100%; justify-content: flex-start; color: var(--erp-text-dim); font-weight: 400; background: var(--erp-bg-app); }
+.search kbd { margin-left: auto; }
+.menu-btn { display: none; }
+nav.erp-nav { grid-area: nav; background: var(--erp-nav-bg); color: var(--erp-nav-text); padding: var(--erp-sp-3) var(--erp-sp-2); overflow-y: auto; position: sticky; top: var(--erp-header-h); height: calc(100vh - var(--erp-header-h)); }
+.erp-nav .grp { margin: var(--erp-sp-4) var(--erp-sp-3) 4px; font-size: var(--erp-fs-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--erp-nav-dim); font-weight: var(--erp-fw-semibold); }
+.erp-nav .grp:first-child { margin-top: 0; }
+.erp-nav a { display: flex; align-items: center; gap: 10px; min-height: var(--erp-control-h); padding: 0 var(--erp-sp-3); border-radius: var(--erp-r-md); color: var(--erp-nav-text); text-decoration: none; font-size: var(--erp-fs-md); }
+.erp-nav a:hover { background: var(--erp-nav-hover); }
+.erp-nav a[aria-current="page"] { background: var(--erp-nav-active-bg); color: var(--erp-nav-active-text); font-weight: var(--erp-fw-medium); }
+.erp-nav a .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; margin-left: 6px; margin-right: 2px; }
+main { grid-area: main; padding: var(--erp-sp-5) var(--erp-page-px) var(--erp-sp-7); min-width: 0; max-width: calc(var(--erp-content-max) + 2 * var(--erp-page-px)); width: 100%; margin-inline: auto; }
+.crumbs { font-size: var(--erp-fs-sm); color: var(--erp-text-dim); margin-bottom: var(--erp-sp-2); display: flex; gap: 6px; flex-wrap: wrap; }
+.crumbs a { color: var(--erp-text-dim); }
+.page-head { display: flex; align-items: flex-end; gap: var(--erp-sp-3); flex-wrap: wrap; margin-bottom: var(--erp-sp-4); }
+.view[hidden] { display: none; }
+
+/* ---------- Tarjetas y paneles ---------- */
+.card { background: var(--erp-bg-surface); border: 1px solid var(--erp-border); border-radius: var(--erp-r-lg); box-shadow: var(--erp-sh-xs); }
+.card > .hd { display: flex; align-items: center; gap: 8px; padding: var(--erp-sp-3) var(--erp-sp-4); border-bottom: 1px solid var(--erp-border); }
+.card > .hd h3 { font-size: var(--erp-fs-md); }
+.card > .bd { padding: var(--erp-sp-4); }
+.grid { display: grid; gap: var(--erp-gap); }
+.kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: var(--erp-gap); }
+.two { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: var(--erp-gap); }
+.kpi { padding: var(--erp-sp-4); display: flex; flex-direction: column; gap: 6px; text-decoration: none; color: inherit; }
+.kpi:hover { border-color: var(--erp-border-strong); background: var(--erp-bg-hover); }
+.kpi .t { display: flex; align-items: center; gap: 6px; font-size: var(--erp-fs-sm); color: var(--erp-text-2); font-weight: var(--erp-fw-medium); }
+.kpi .v { font-size: var(--erp-fs-3xl); font-weight: var(--erp-fw-semibold); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.kpi .v small { font-size: var(--erp-fs-md); font-weight: 400; color: var(--erp-text-dim); }
+.kpi .d { font-size: var(--erp-fs-sm); display: flex; gap: 6px; align-items: center; }
+.kpi .d.good { color: var(--erp-success); } .kpi .d.bad { color: var(--erp-danger); }
+.kpi .u { font-size: var(--erp-fs-xs); color: var(--erp-text-dim); }
+.tip { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--erp-text-dim); color: var(--erp-text-dim); font-size: 11px; cursor: help; background: transparent; padding: 0; position: relative; }
+.tip:hover::after, .tip:focus-visible::after { content: attr(data-tip); position: absolute; left: 50%; top: 24px; transform: translateX(-50%); width: 220px; z-index: 10; padding: 8px 10px;
+  background: var(--erp-text); color: var(--erp-bg-surface); border-radius: var(--erp-r-md); font-size: var(--erp-fs-xs); font-weight: 400; text-align: left; box-shadow: var(--erp-sh-md); }
+
+/* ---------- Tablas ---------- */
+.tw { overflow-x: auto; }
+table.t { width: 100%; border-collapse: collapse; font-size: var(--erp-fs-sm); }
+table.t caption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+table.t th { background: var(--erp-bg-subtle); color: var(--erp-text-2); font-weight: var(--erp-fw-semibold); text-align: left; padding: 0 var(--erp-cell-px); min-height: 32px; height: 34px; white-space: nowrap; border-bottom: 1px solid var(--erp-border-strong); position: sticky; top: 0; }
+table.t td { padding: 0 var(--erp-cell-px); min-height: var(--erp-row-h); height: var(--erp-row-h); border-bottom: 1px solid var(--erp-border); vertical-align: middle; }
+table.t tbody tr:hover { background: var(--erp-bg-hover); }
+table.t .num { text-align: right; font-variant-numeric: tabular-nums; }
+.mono { white-space: nowrap; }
+.cut { display: block; max-width: 190px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sub { display: block; font-size: var(--erp-fs-xs); color: var(--erp-text-dim); }
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar { display: grid; grid-template-columns: 150px 1fr 90px; gap: 10px; align-items: center; font-size: var(--erp-fs-sm); }
+.bar .tr { height: 14px; background: var(--erp-bg-subtle); border-radius: var(--erp-r-xs); overflow: hidden; }
+.bar .fl { height: 100%; background: var(--erp-primary); border-radius: var(--erp-r-xs); }
+details.alt summary { cursor: pointer; margin-top: var(--erp-sp-3); font-size: var(--erp-fs-sm); color: var(--erp-link); }
+.qa { display: flex; flex-direction: column; gap: var(--erp-sp-2); align-items: flex-start; }
+
+/* ---------- Barra de estado de documento (sticky) ---------- */
+.docbar { position: sticky; top: var(--erp-header-h); z-index: calc(var(--erp-z-sticky) - 1); background: var(--erp-bg-surface); border: 1px solid var(--erp-border); border-radius: var(--erp-r-lg);
+  box-shadow: var(--erp-sh-sm); padding: var(--erp-sp-3) var(--erp-sp-4); margin-bottom: var(--erp-gap); }
+.docbar .l1 { display: flex; align-items: center; gap: var(--erp-sp-3); flex-wrap: wrap; }
+.docbar .l2 { margin-top: 6px; font-size: var(--erp-fs-sm); color: var(--erp-text-2); display: flex; gap: 6px 14px; flex-wrap: wrap; }
+.docbar .l2 b { color: var(--erp-text); font-variant-numeric: tabular-nums; }
+.alert { display: flex; gap: 10px; align-items: flex-start; padding: 10px 14px; border-radius: var(--erp-r-md); margin-bottom: var(--erp-gap); font-size: var(--erp-fs-md); }
+.alert.info { background: var(--erp-info-bg); color: var(--erp-info-fg); }
+.alert.error { background: var(--erp-danger-bg); color: var(--erp-danger-fg); }
+.alert.warn { background: var(--erp-warning-bg); color: var(--erp-warning-fg); }
+.alert ul { margin: 4px 0 0; padding-left: 18px; }
+.alert a { color: inherit; font-weight: var(--erp-fw-medium); }
+.doc { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: var(--erp-gap); align-items: start; }
+.form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: var(--erp-gap); }
+.form-grid .wide { grid-column: span 2; }
+
+/* ---------- Editor de líneas ---------- */
+.lines table { min-width: 860px; table-layout: fixed; }
+.lines th, .lines td { padding: 0 6px; }
+.lines td { height: auto; min-height: var(--erp-row-h); padding-top: 4px; padding-bottom: 4px; vertical-align: top; }
+.lines .in { min-height: calc(var(--erp-control-h) - 2px); padding: 0 8px; border-color: transparent; background: transparent; }
+.lines tbody tr:hover .in:not(:focus) { border-color: var(--erp-border); }
+.lines .in:focus-visible { background: var(--erp-bg-surface); border-color: var(--erp-focus); }
+.lines .in[aria-invalid="true"] { border-color: var(--erp-danger); background: var(--erp-bg-surface); }
+.lines .amt { padding: 6px 8px; text-align: right; font-variant-numeric: tabular-nums; font-weight: var(--erp-fw-medium); line-height: calc(var(--erp-control-h) - 14px); }
+.lines .idx { color: var(--erp-text-dim); text-align: center; padding-top: 10px; font-variant-numeric: tabular-nums; }
+.lines .cell-err { display: flex; gap: 6px; color: var(--erp-danger); font-size: var(--erp-fs-xs); padding: 2px 8px 0; }
+.lines .hint { padding: 8px 12px; font-size: var(--erp-fs-xs); color: var(--erp-text-dim); border-top: 1px solid var(--erp-border); display: flex; gap: 12px; flex-wrap: wrap; }
+.chips { display: flex; gap: 4px; }
+.totals { padding: var(--erp-sp-4); }
+.totals dl { margin: 0; display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: var(--erp-fs-md); font-variant-numeric: tabular-nums; }
+.totals dd { margin: 0; text-align: right; }
+.totals dt.sub2 { color: var(--erp-text-dim); padding-left: 12px; }
+.totals .grand { border-top: 1px solid var(--erp-border-strong); padding-top: 8px; margin-top: 4px; font-weight: var(--erp-fw-semibold); font-size: var(--erp-fs-lg); }
+.totals .note { margin-top: 10px; font-size: var(--erp-fs-xs); color: var(--erp-text-dim); }
+.rel { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: var(--erp-fs-sm); }
+.rel li { display: flex; flex-direction: column; gap: 4px; }
+.rel .k { font-size: var(--erp-fs-xs); text-transform: uppercase; letter-spacing: .05em; color: var(--erp-text-dim); font-weight: var(--erp-fw-semibold); margin-top: 4px; }
+.timeline { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; font-size: var(--erp-fs-sm); }
+.timeline li { padding-left: 16px; position: relative; }
+.timeline li::before { content: ""; position: absolute; left: 0; top: 7px; width: 7px; height: 7px; border-radius: 50%; background: var(--erp-primary); }
+.stack { display: flex; flex-direction: column; gap: var(--erp-gap); }
+
+/* ---------- Diálogos, paleta y toasts ---------- */
+dialog { border: 1px solid var(--erp-border-strong); border-radius: var(--erp-r-xl); background: var(--erp-bg-surface); color: var(--erp-text); box-shadow: var(--erp-sh-lg); padding: 0; width: min(520px, calc(100vw - 32px)); }
+dialog::backdrop { background: var(--erp-bg-overlay); }
+dialog .dh { padding: var(--erp-sp-4) var(--erp-sp-5); border-bottom: 1px solid var(--erp-border); display: flex; align-items: center; }
+dialog .db { padding: var(--erp-sp-4) var(--erp-sp-5); display: flex; flex-direction: column; gap: 12px; }
+dialog .df { padding: var(--erp-sp-3) var(--erp-sp-5) var(--erp-sp-4); display: flex; justify-content: flex-end; gap: var(--erp-sp-2); }
+dialog ul.cons { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+#pal { width: min(560px, calc(100vw - 32px)); margin-top: 10vh; }
+#pal input { width: 100%; border: 0; border-bottom: 1px solid var(--erp-border); padding: 14px 18px; font-size: var(--erp-fs-lg); background: transparent; border-radius: var(--erp-r-xl) var(--erp-r-xl) 0 0; }
+#pal input:focus-visible { outline-offset: -2px; }
+#pal ul { list-style: none; margin: 0; padding: 6px; max-height: 320px; overflow: auto; }
+#pal li a { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--erp-r-md); color: var(--erp-text); text-decoration: none; min-height: 36px; }
+#pal li a[aria-selected="true"], #pal li a:hover { background: var(--erp-bg-selected); }
+#pal .grpt { padding: 8px 12px 2px; font-size: var(--erp-fs-xs); color: var(--erp-text-dim); text-transform: uppercase; letter-spacing: .05em; font-weight: var(--erp-fw-semibold); }
+#toasts { position: fixed; right: 16px; bottom: 16px; z-index: var(--erp-z-toast); display: flex; flex-direction: column; gap: 8px; max-width: min(380px, calc(100vw - 32px)); }
+.toast { background: var(--erp-bg-surface); border: 1px solid var(--erp-border-strong); border-left: 4px solid var(--erp-success); border-radius: var(--erp-r-md); box-shadow: var(--erp-sh-md); padding: 10px 14px; display: flex; gap: 10px; align-items: center; font-size: var(--erp-fs-md); }
+.toast.err { border-left-color: var(--erp-danger); }
+.toast button { margin-left: auto; }
+.demo { font-size: var(--erp-fs-xs); color: var(--erp-text-dim); margin-top: var(--erp-sp-5); border-top: 1px dashed var(--erp-border-strong); padding-top: var(--erp-sp-3); }
+
+/* ---------- Responsive ---------- */
+@media (max-width: 1279px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } .doc { grid-template-columns: minmax(0, 1fr); } .app { grid-template-columns: var(--erp-nav-w-collapsed) minmax(0, 1fr); }
+  .erp-nav .lbl-t { display: none; } .erp-nav a { justify-content: center; padding: 0; } .erp-nav .grp { text-align: center; margin-inline: 0; font-size: 9px; } .erp-nav a .dot { margin: 0; } }
+@media (max-width: 1023px) { .app { grid-template-columns: minmax(0, 1fr); grid-template-areas: "head" "main"; } nav.erp-nav { display: none; position: fixed; left: 0; top: var(--erp-header-h); width: var(--erp-nav-w); z-index: var(--erp-z-drawer); box-shadow: var(--erp-sh-lg); }
+  nav.erp-nav.open { display: block; } .erp-nav .lbl-t { display: inline; } .erp-nav a { justify-content: flex-start; padding: 0 var(--erp-sp-3); } .erp-nav .grp { text-align: left; font-size: var(--erp-fs-xs); margin-inline: var(--erp-sp-3); }
+  .menu-btn { display: inline-flex; } .two { grid-template-columns: minmax(0, 1fr); } .company { display: none; } }
+@media (max-width: 599px) { .kpis { grid-template-columns: minmax(0, 1fr); } .bar { grid-template-columns: 100px 1fr 76px; } .search button span.lbl-s { display: none; } .search kbd { display: none; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Saltar al contenido</a>
+
+<!-- Iconos propios (trazos sencillos, sin licencias externas) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/><path d="M14 7l3 3"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></symbol>
+    <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></symbol>
+    <symbol id="i-truck" viewBox="0 0 24 24"><path d="M3 6h11v10H3z"/><path d="M14 9h4l3 3v4h-7z"/><circle cx="7" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h3.7a1.6 1.6 0 0 1 0 3.2h-2.6a1.6 1.6 0 0 0 0 3.2h3.9"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-alertclock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></symbol>
+    <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12l16-8-6 16-3-7z"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></symbol>
+    <symbol id="i-density" viewBox="0 0 24 24"><path d="M4 6h16M4 10h16M4 14h16M4 18h16"/></symbol>
+  </defs>
+</svg>
+
+<div class="app">
+  <header class="top" role="banner">
+    <button class="btn icon subtle menu-btn" id="menuBtn" aria-label="Abrir menú" aria-expanded="false" aria-controls="nav"><svg class="i"><use href="#i-menu"/></svg></button>
+    <span class="logo"><b aria-hidden="true">ERP</b><span class="lbl-s">Gestión</span></span>
+    <div class="field company">
+      <label class="sr-only" for="company">Empresa activa</label>
+      <select id="company" class="in"><option>Distribuciones Norte S.L.</option><option>Norte Servicios S.L.</option></select>
+    </div>
+    <div class="search" role="search">
+      <button class="btn" id="palBtn" aria-keyshortcuts="Control+K" aria-label="Buscar o ejecutar un comando"><svg class="i"><use href="#i-search"/></svg><span class="lbl-s">Buscar o ejecutar...</span><kbd>Ctrl K</kbd></button>
+    </div>
+    <span class="spacer"></span>
+    <button class="btn icon subtle" id="densBtn" aria-label="Cambiar densidad (normal o compacta)" aria-pressed="false" title="Densidad"><svg class="i"><use href="#i-density"/></svg></button>
+    <button class="btn icon subtle" id="themeBtn" aria-label="Cambiar a esquema oscuro" title="Esquema claro/oscuro"><svg class="i" id="themeIco"><use href="#i-moon"/></svg></button>
+    <span class="row dim" style="font-size:var(--erp-fs-sm)"><span aria-hidden="true" class="logo"><b style="width:28px;height:28px;border-radius:50%">NP</b></span><span class="lbl-s">Nico P.</span></span>
+  </header>
+
+  <nav class="erp-nav" id="nav" aria-label="Principal">
+    <div class="grp">Inicio</div>
+    <a href="#dashboard" data-view="dashboard"><svg class="i"><use href="#i-check"/></svg><span class="lbl-t">Dashboard</span></a>
+    <div class="grp">Ventas</div>
+    <a href="#presupuestos" data-view="stub"><span class="dot"></span><span class="lbl-t">Presupuestos</span></a>
+    <a href="#pedidos" data-view="stub"><span class="dot"></span><span class="lbl-t">Pedidos</span></a>
+    <a href="#albaranes" data-view="stub"><span class="dot"></span><span class="lbl-t">Albaranes</span></a>
+    <a href="#factura" data-view="factura"><svg class="i"><use href="#i-file"/></svg><span class="lbl-t">Facturas</span></a>
+    <a href="#cobros" data-view="stub"><span class="dot"></span><span class="lbl-t">Cobros</span></a>
+    <div class="grp">Compras</div>
+    <a href="#compras" data-view="stub"><span class="dot"></span><span class="lbl-t">Órdenes de compra</span></a>
+    <a href="#recepciones" data-view="stub"><span class="dot"></span><span class="lbl-t">Recepciones</span></a>
+    <div class="grp">Inventario</div>
+    <a href="#stock" data-view="stub"><span class="dot"></span><span class="lbl-t">Stock</span></a>
+    <a href="#ajustes" data-view="stub"><span class="dot"></span><span class="lbl-t">Ajustes</span></a>
+    <div class="grp">Maestros</div>
+    <a href="#clientes" data-view="stub"><span class="dot"></span><span class="lbl-t">Clientes</span></a>
+    <a href="#productos" data-view="stub"><span class="dot"></span><span class="lbl-t">Productos</span></a>
+    <div class="grp">Configuración</div>
+    <a href="#usuarios" data-view="stub"><span class="dot"></span><span class="lbl-t">Usuarios</span></a>
+  </nav>
+
+  <main id="main" tabindex="-1">
+
+    <!-- ======================= DASHBOARD ======================= -->
+    <section class="view" id="v-dashboard" aria-labelledby="h-dash">
+      <div class="page-head">
+        <div><div class="crumbs">Inicio</div><h1 id="h-dash">Buenos días, Nico</h1></div>
+        <span class="spacer"></span><span class="dim" style="font-size:var(--erp-fs-sm)">Actualizado a las 09:41</span>
+      </div>
+
+      <div class="grid kpis">
+        <a class="card kpi" href="#factura">
+          <span class="t">Ventas del mes <button class="tip" type="button" data-tip="Suma de bases imponibles de facturas y rectificativas confirmadas del mes en curso." aria-label="Definición: Suma de bases imponibles de facturas y rectificativas confirmadas del mes en curso.">i</button></span>
+          <span class="v">18.420,50 <small>EUR</small></span>
+          <span class="d good"><span aria-hidden="true">▲</span> 12,4 % más que el mes anterior</span>
+          <span class="u">Actualizado 09:41</span>
+        </a>
+        <a class="card kpi" href="#factura">
+          <span class="t">Facturas vencidas por cobrar <button class="tip" type="button" data-tip="Suma del pendiente de facturas de venta con algún vencimiento pasado y sin cubrir." aria-label="Definición: Suma del pendiente de facturas de venta con algún vencimiento pasado y sin cubrir.">i</button></span>
+          <span class="v">6.310,00 <small>EUR</small></span>
+          <span class="d bad"><span aria-hidden="true">▲</span> 3 facturas, 1 más que la semana pasada</span>
+          <span class="u">Actualizado 09:41</span>
+        </a>
+        <a class="card kpi" href="#pedidos">
+          <span class="t">Pedidos pendientes de entregar <button class="tip" type="button" data-tip="Pedidos confirmados cuya entrega no está completa." aria-label="Definición: Pedidos confirmados cuya entrega no está completa.">i</button></span>
+          <span class="v">14 <small>pedidos</small></span>
+          <span class="d dim">5 con fecha prometida esta semana</span>
+          <span class="u">Actualizado 09:41</span>
+        </a>
+        <a class="card kpi" href="#stock">
+          <span class="t">Productos sin stock <button class="tip" type="button" data-tip="Productos almacenables activos con disponible igual o menor que cero en algún almacén (F1)." aria-label="Definición: Productos almacenables activos con disponible igual o menor que cero en algún almacén.">i</button></span>
+          <span class="v">7 <small>productos</small></span>
+          <span class="d bad"><span class="badge st-overdue" style="padding:1px 6px"><svg class="i"><use href="#i-alert"/></svg>Revisar</span></span>
+          <span class="u">Actualizado 09:41</span>
+        </a>
+      </div>
+
+      <div class="grid two">
+        <section class="card" aria-labelledby="h-venc">
+          <div class="hd"><h3 id="h-venc">Facturas vencidas</h3><span class="spacer"></span><a href="#factura" style="font-size:var(--erp-fs-sm)">Ver todas</a></div>
+          <div class="tw"><table class="t"><caption>Facturas vencidas</caption>
+            <thead><tr><th scope="col">Factura</th><th scope="col">Cliente</th><th scope="col">Estado</th><th scope="col" class="num">Pendiente</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">FV-2026-0031</td><td><span class="cut">Ferretería Ríos S.L.</span></td><td><span class="badge st-overdue"><svg class="i"><use href="#i-alertclock"/></svg>Vencida 12 d</span></td><td class="num">1.210,00</td></tr>
+              <tr><td class="mono">FV-2026-0035</td><td><span class="cut">Taller Mena S.L.</span></td><td><span class="badge st-overdue"><svg class="i"><use href="#i-alertclock"/></svg>Vencida 4 d</span></td><td class="num">450,00</td></tr>
+              <tr><td class="mono">FV-2026-0028</td><td><span class="cut">Obras y Reformas Sur, Sociedad Anónima de Construcciones del Mediterráneo</span></td><td><span class="badge st-partial"><svg class="i"><use href="#i-half"/></svg>Parcial</span></td><td class="num">4.650,00</td></tr>
+            </tbody></table></div>
+        </section>
+        <section class="card" aria-labelledby="h-ped">
+          <div class="hd"><h3 id="h-ped">Pedidos pendientes de entrega</h3><span class="spacer"></span><a href="#pedidos" style="font-size:var(--erp-fs-sm)">Ver todos</a></div>
+          <div class="tw"><table class="t"><caption>Pedidos pendientes de entrega</caption>
+            <thead><tr><th scope="col">Pedido</th><th scope="col">Cliente</th><th scope="col">Entrega</th><th scope="col">Prometida</th></tr></thead>
+            <tbody>
+              <tr><td class="mono">PE-2026-0044</td><td><span class="cut">Obras Sur</span></td><td><span class="badge st-partial"><svg class="i"><use href="#i-half"/></svg>Parcial</span></td><td>15/11/2026</td></tr>
+              <tr><td class="mono">PE-2026-0046</td><td><span class="cut">Bar Plaza</span></td><td><span class="badge st-pending"><svg class="i"><use href="#i-clock"/></svg>Pendiente</span></td><td>16/11/2026</td></tr>
+              <tr><td class="mono">PE-2026-0047</td><td><span class="cut">Hotel Mar Azul</span></td><td><span class="badge st-pending"><svg class="i"><use href="#i-clock"/></svg>Pendiente</span></td><td>18/11/2026</td></tr>
+            </tbody></table></div>
+        </section>
+      </div>
+
+      <div class="grid two">
+        <section class="card" aria-labelledby="h-vc">
+          <div class="hd"><h3 id="h-vc">Ventas por cliente este mes</h3><span class="spacer"></span><a href="#dashboard" style="font-size:var(--erp-fs-sm)">Informe</a></div>
+          <div class="bd">
+            <div class="bars" aria-hidden="true">
+              <div class="bar"><span class="cut">Ferretería Ríos</span><span class="tr"><span class="fl" style="display:block;width:100%"></span></span><span class="num right erp-num">4.200,00</span></div>
+              <div class="bar"><span class="cut">Obras Sur</span><span class="tr"><span class="fl" style="display:block;width:71%"></span></span><span class="num right erp-num">2.980,00</span></div>
+              <div class="bar"><span class="cut">Hotel Mar Azul</span><span class="tr"><span class="fl" style="display:block;width:42%"></span></span><span class="num right erp-num">1.760,00</span></div>
+              <div class="bar"><span class="cut">Taller Mena</span><span class="tr"><span class="fl" style="display:block;width:28%"></span></span><span class="num right erp-num">1.180,00</span></div>
+              <div class="bar"><span class="cut">Bar Plaza</span><span class="tr"><span class="fl" style="display:block;width:19%"></span></span><span class="num right erp-num">800,00</span></div>
+            </div>
+            <details class="alt"><summary>Ver como tabla</summary>
+              <table class="t"><caption>Ventas por cliente, base neta en EUR</caption><thead><tr><th scope="col">Cliente</th><th scope="col" class="num">Base neta</th></tr></thead>
+              <tbody><tr><td>Ferretería Ríos</td><td class="num">4.200,00</td></tr><tr><td>Obras Sur</td><td class="num">2.980,00</td></tr><tr><td>Hotel Mar Azul</td><td class="num">1.760,00</td></tr><tr><td>Taller Mena</td><td class="num">1.180,00</td></tr><tr><td>Bar Plaza</td><td class="num">800,00</td></tr></tbody></table>
+            </details>
+          </div>
+        </section>
+        <section class="card" aria-labelledby="h-qa">
+          <div class="hd"><h3 id="h-qa">Accesos rápidos</h3></div>
+          <div class="bd qa">
+            <a class="btn primary" href="#factura" style="text-decoration:none"><svg class="i"><use href="#i-plus"/></svg>Nueva factura</a>
+            <button class="btn"><svg class="i"><use href="#i-plus"/></svg>Nuevo presupuesto</button>
+            <button class="btn"><svg class="i"><use href="#i-plus"/></svg>Nuevo cliente</button>
+            <button class="btn"><svg class="i"><use href="#i-plus"/></svg>Ajuste de stock</button>
+            <p class="dim" style="font-size:var(--erp-fs-sm)">Solo se muestran las acciones permitidas por tus roles.</p>
+          </div>
+        </section>
+      </div>
+
+      <h2 style="margin:var(--erp-sp-5) 0 var(--erp-sp-3)">Estados de documento</h2>
+      <div class="card"><div class="bd row" style="flex-wrap:wrap;gap:10px" id="badge-gallery">
+        <span class="badge st-draft"><svg class="i"><use href="#i-pencil"/></svg>Borrador</span>
+        <span class="badge st-sent"><svg class="i"><use href="#i-send"/></svg>Enviado</span>
+        <span class="badge st-confirmed"><svg class="i"><use href="#i-check"/></svg>Confirmado</span>
+        <span class="badge st-partial"><svg class="i"><use href="#i-half"/></svg>Parcial</span>
+        <span class="badge st-delivered"><svg class="i"><use href="#i-truck"/></svg>Entregado</span>
+        <span class="badge st-invoiced"><svg class="i"><use href="#i-file"/></svg>Facturado</span>
+        <span class="badge st-paid"><svg class="i"><use href="#i-coin"/></svg>Cobrada</span>
+        <span class="badge st-overdue"><svg class="i"><use href="#i-alertclock"/></svg>Vencida</span>
+        <span class="badge st-expired"><svg class="i"><use href="#i-clock"/></svg>Caducado</span>
+        <span class="badge st-cancelled"><svg class="i"><use href="#i-ban"/></svg>Anulado</span>
+        <span class="badge st-closed"><svg class="i"><use href="#i-lock"/></svg>Cerrado</span>
+      </div></div>
+    </section>
+
+    <!-- ======================= FACTURA (EDITOR) ======================= -->
+    <section class="view" id="v-factura" aria-labelledby="h-fac" hidden>
+      <div class="crumbs"><a href="#factura">Ventas</a> <span aria-hidden="true">/</span> <a href="#factura">Facturas</a> <span aria-hidden="true">/</span> <span id="crumbNum">Nueva</span></div>
+
+      <div class="docbar" role="region" aria-label="Estado y acciones del documento">
+        <div class="l1">
+          <h1 id="h-fac">Factura de venta (borrador)</h1>
+          <span id="stBadge" class="badge st-draft"><svg class="i"><use href="#i-pencil"/></svg>Borrador</span>
+          <span id="payBadge" class="badge st-partial" hidden><svg class="i"><use href="#i-half"/></svg>Cobro: pendiente</span>
+          <span class="spacer"></span>
+          <button class="btn" id="btnSave" aria-keyshortcuts="Control+S">Guardar</button>
+          <button class="btn primary" id="btnConfirm" aria-keyshortcuts="Alt+Enter"><svg class="i"><use href="#i-check"/></svg>Confirmar factura</button>
+          <button class="btn" id="btnPay" hidden><svg class="i"><use href="#i-coin"/></svg>Registrar cobro</button>
+          <button class="btn icon" aria-label="Más acciones" aria-haspopup="menu"><svg class="i"><use href="#i-dots"/></svg></button>
+        </div>
+        <div class="l2"><span>Ferretería Ríos S.L.</span><span>12/11/2026</span><span>Vence <b>12/12/2026</b></span><span>Total <b id="barTotal">546,76 EUR</b></span><span id="barPend" hidden>Pendiente <b>546,76 EUR</b></span></div>
+      </div>
+
+      <div id="lockedNote" class="alert info" hidden><svg class="i"><use href="#i-info"/></svg><div><b>Factura confirmada: no se puede editar.</b> Para corregirla, crea una rectificativa.</div></div>
+      <div id="errsum" class="alert error" role="alert" tabindex="-1" hidden></div>
+
+      <div class="doc">
+        <div class="stack">
+          <section class="card" aria-labelledby="h-cab">
+            <div class="hd"><h2 id="h-cab" style="font-size:var(--erp-fs-md)">Cabecera</h2></div>
+            <div class="bd form-grid">
+              <div class="field wide"><label for="f-cli">Cliente *</label><input class="in" id="f-cli" value="Ferretería Ríos S.L. (C-00001)" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list"></div>
+              <div class="field"><label for="f-fecha">Fecha *</label><input class="in" id="f-fecha" value="12/11/2026" inputmode="numeric"></div>
+              <div class="field"><label for="f-serie">Serie</label><select class="in" id="f-serie"><option>FV</option><option>FR (rectificativas)</option></select></div>
+              <div class="field"><label for="f-pago">Condición de pago</label><select class="in" id="f-pago"><option>30 días</option><option>Contado</option><option>30/60 días</option></select></div>
+              <div class="field"><label for="f-met">Método de pago</label><select class="in" id="f-met"><option>Transferencia</option><option>Efectivo</option><option>Tarjeta</option></select></div>
+              <div class="field wide"><span class="lbl" id="l-prec">Precios</span>
+                <div class="radio-row" role="radiogroup" aria-labelledby="l-prec">
+                  <label><input type="radio" name="prec" value="net" checked> Sin impuestos</label>
+                  <label><input type="radio" name="prec" value="incl"> Impuestos incluidos</label>
+                </div></div>
+            </div>
+          </section>
+
+          <section class="card lines" aria-labelledby="h-lin">
+            <div class="hd"><h2 id="h-lin" style="font-size:var(--erp-fs-md)">Líneas</h2><span class="spacer"></span>
+              <span class="dim" style="font-size:var(--erp-fs-xs)">Prueba: escribe un SKU (<span class="mono">TOR-M8-100</span>, <span class="mono">TAL-18V</span>, <span class="mono">LIB-TEC</span>, <span class="mono">SRV-INST</span>) y pulsa Intro</span></div>
+            <div class="tw">
+              <table class="t" id="lt"><caption>Líneas de la factura</caption>
+                <colgroup><col style="width:34px"><col style="width:124px"><col style="width:auto"><col style="width:78px"><col style="width:58px"><col style="width:92px"><col style="width:62px"><col style="width:104px"><col style="width:96px"><col style="width:48px"></colgroup>
+                <thead><tr><th scope="col" class="right">#</th><th scope="col">Producto</th><th scope="col">Descripción</th><th scope="col" class="num">Cantidad</th><th scope="col">Ud.</th>
+                  <th scope="col" class="num" id="thPrice">Precio (sin imp.)</th><th scope="col" class="num">Dto. %</th><th scope="col">Impuesto</th><th scope="col" class="num">Importe</th><th scope="col"><span class="sr-only">Acciones</span></th></tr></thead>
+                <tbody id="lb"></tbody>
+              </table>
+            </div>
+            <div class="hint" id="lhint"><span><kbd>Tab</kbd> siguiente celda (al final crea línea)</span><span><kbd>Intro</kbd> baja</span><span><kbd>Ctrl</kbd>+<kbd>Intro</kbd> nueva línea</span><span><kbd>Ctrl</kbd>+<kbd>Supr</kbd> eliminar</span><span><kbd>Alt</kbd>+<kbd>↑↓</kbd> mover</span></div>
+          </section>
+
+          <div class="doc" style="grid-template-columns:minmax(0,1fr) 340px">
+            <section class="card" aria-labelledby="h-not"><div class="hd"><h2 id="h-not" style="font-size:var(--erp-fs-md)">Notas</h2></div>
+              <div class="bd stack" style="gap:12px"><div class="field"><label for="n1">Notas (visibles en el PDF)</label><textarea class="in" id="n1" rows="2" style="padding:8px 10px;resize:vertical"></textarea></div>
+              <div class="field"><label for="n2">Notas internas</label><textarea class="in" id="n2" rows="2" style="padding:8px 10px;resize:vertical"></textarea></div></div></section>
+            <section class="card totals" aria-labelledby="h-tot">
+              <h2 id="h-tot" class="sr-only">Totales</h2>
+              <dl id="tot" aria-live="polite" aria-atomic="true"></dl>
+              <p class="note" id="totNote">Vista previa; el total oficial lo calcula el servidor al guardar.</p>
+            </section>
+          </div>
+        </div>
+
+        <aside class="stack" aria-label="Información del documento">
+          <section class="card" aria-labelledby="h-rel"><div class="hd"><h2 id="h-rel" style="font-size:var(--erp-fs-md)">Documentos relacionados</h2></div>
+            <div class="bd"><ul class="rel">
+              <li><span class="k">Origen</span></li>
+              <li><span><a href="#factura" class="mono">PE-2026-0031</a> Pedido</span><span class="badge st-confirmed"><svg class="i"><use href="#i-check"/></svg>Confirmado</span></li>
+              <li><span><a href="#factura" class="mono">AL-2026-0007</a> Albarán</span><span class="badge st-confirmed"><svg class="i"><use href="#i-check"/></svg>Validado</span></li>
+              <li><span class="k">Destinos</span></li><li class="dim">Sin documentos relacionados</li>
+            </ul></div></section>
+          <section class="card" aria-labelledby="h-his"><div class="hd"><h2 id="h-his" style="font-size:var(--erp-fs-md)">Historial</h2></div>
+            <div class="bd"><ol class="timeline" id="tl"><li><b>Ana López</b> creó el borrador desde AL-2026-0007<span class="sub">12/11/2026 09:12</span></li></ol></div></section>
+        </aside>
+      </div>
+      <p class="demo">Demostración: cambia entre <b>Sin impuestos</b> e <b>Impuestos incluidos</b> y observa el total (546,76 frente a 460,30). Pon la cantidad de una línea a 0 y pulsa Confirmar para ver el resumen de errores. <button class="btn subtle" id="btnReset" style="min-height:28px">Restablecer demo</button></p>
+    </section>
+
+    <!-- ======================= OTRAS (maqueta) ======================= -->
+    <section class="view" id="v-stub" hidden aria-labelledby="h-stub">
+      <div class="crumbs">Prototipo</div><h1 id="h-stub">Pantalla no incluida en el prototipo</h1>
+      <p class="dim" style="margin-top:8px;max-width:60ch">Este prototipo solo muestra el shell, el dashboard y el editor de factura. Las demás pantallas se describen en <span class="mono">docs/07-diseno-ui.md</span>.</p>
+      <p style="margin-top:12px"><a href="#dashboard">Volver al dashboard</a></p>
+    </section>
+  </main>
+</div>
+
+<!-- Diálogo de confirmación con consecuencias (acción irreversible) -->
+<dialog id="dlgConfirm" aria-labelledby="dc-t" aria-describedby="dc-d">
+  <form method="dialog">
+    <div class="dh"><h2 id="dc-t">Confirmar factura</h2></div>
+    <div class="db" id="dc-d">
+      <p>Se va a confirmar la factura de <b>Ferretería Ríos S.L.</b> por <b id="dc-total">546,76 EUR</b>.</p>
+      <ul class="cons">
+        <li>Se asignará el número definitivo <b class="mono">FV-2026-0043</b>.</li>
+        <li>La factura no se podrá editar. Solo se corrige con una rectificativa.</li>
+        <li>Vence el <b>12/12/2026</b> (30 días).</li>
+      </ul>
+    </div>
+    <div class="df"><button class="btn" value="cancel" autofocus>Cancelar</button><button class="btn primary" value="ok" id="dcOk">Confirmar factura</button></div>
+  </form>
+</dialog>
+
+<!-- Paleta de comandos de ejemplo -->
+<dialog id="pal" aria-label="Paleta de comandos">
+  <input id="palIn" type="text" placeholder="Ir a una pantalla o ejecutar una acción..." autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palList" aria-label="Buscar o ejecutar">
+  <ul id="palList" role="listbox" aria-label="Resultados"></ul>
+</dialog>
+
+<div id="toasts" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var root = document.documentElement;
+
+  /* ---------- Esquema claro/oscuro y densidad ---------- */
+  function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function syncTheme() {
+    var dark = root.getAttribute('data-mantine-color-scheme') === 'dark';
+    $('#themeBtn').setAttribute('aria-label', dark ? 'Cambiar a esquema claro' : 'Cambiar a esquema oscuro');
+    $('#themeIco use').setAttribute('href', dark ? '#i-sun' : '#i-moon');
+  }
+  $('#themeBtn').addEventListener('click', function () {
+    var dark = root.getAttribute('data-mantine-color-scheme') === 'dark';
+    var next = dark ? 'light' : 'dark';
+    root.setAttribute('data-mantine-color-scheme', next); save('erp-scheme', next); syncTheme();
+  });
+  function syncDens() {
+    var c = root.getAttribute('data-erp-density') === 'compact';
+    $('#densBtn').setAttribute('aria-pressed', c ? 'true' : 'false');
+  }
+  $('#densBtn').addEventListener('click', function () {
+    var c = root.getAttribute('data-erp-density') === 'compact';
+    var next = c ? 'normal' : 'compact';
+    root.setAttribute('data-erp-density', next); save('erp-density', next); syncDens();
+    toast('Densidad: ' + (next === 'compact' ? 'compacta' : 'normal'));
+  });
+  syncTheme(); syncDens();
+
+  /* ---------- Toasts ---------- */
+  function toast(msg, opts) {
+    opts = opts || {};
+    var t = document.createElement('div'); t.className = 'toast' + (opts.error ? ' err' : '');
+    var s = document.createElement('span'); s.textContent = msg; t.appendChild(s);
+    if (opts.undo) { var b = document.createElement('button'); b.className = 'btn subtle'; b.textContent = 'Deshacer'; b.addEventListener('click', function () { opts.undo(); t.remove(); }); t.appendChild(b); }
+    $('#toasts').appendChild(t);
+    setTimeout(function () { t.remove(); }, opts.undo ? 8000 : 4000);
+  }
+
+  /* ---------- Navegación entre vistas (hash) ---------- */
+  var forced = null;                          // respaldo si el entorno no actualiza location.hash
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest && ev.target.closest('a[href^="#"]');
+    if (a && a.getAttribute('href').length > 1 && !a.hasAttribute('data-err')) { forced = a.getAttribute('href').slice(1); setTimeout(route, 0); }
+  });
+  function route() {
+    var h = (forced || location.hash || '#dashboard').replace(/^#/, ''); forced = null;
+    var view = (h === 'dashboard' || h === 'factura') ? h : 'stub';
+    $$('.view').forEach(function (v) { v.hidden = (v.id !== 'v-' + view); });
+    $$('#nav a').forEach(function (a) { if (a.getAttribute('href') === '#' + h) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    document.title = (view === 'dashboard' ? 'Dashboard' : view === 'factura' ? 'Factura de venta' : 'Prototipo') + ' — ERP';
+    $('#nav').classList.remove('open'); $('#menuBtn').setAttribute('aria-expanded', 'false');
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener('hashchange', route); route();
+  $('#menuBtn').addEventListener('click', function () { var o = $('#nav').classList.toggle('open'); this.setAttribute('aria-expanded', o ? 'true' : 'false'); });
+
+  /* ---------- Aritmética decimal exacta (BigInt), mismo algoritmo que el servidor (arquitectura 8.5) ---------- */
+  function parseDec(str, scale) {
+    var s = String(str == null ? '' : str).trim().replace(/\s/g, '');
+    if (s === '') return 0n;
+    if (s.indexOf(',') > -1 && s.indexOf('.') > -1) s = s.replace(/\./g, '').replace(',', '.');
+    else if (s.indexOf(',') > -1) s = s.replace(',', '.');
+    if (!/^\d*\.?\d*$/.test(s)) return null;
+    var p = s.split('.'), ip = p[0] || '0', fp = (p[1] || '');
+    while (fp.length < scale) fp += '0';
+    fp = fp.slice(0, scale);
+    return BigInt(ip) * (10n ** BigInt(scale)) + BigInt(fp || '0');
+  }
+  function rdiv(n, d) { return (2n * n + d) / (2n * d); }                 // ROUND_HALF_UP, n >= 0
+  function money(c) { return (Number(c) / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  var RATES = { '21': 2100n, '10': 1000n, '4': 400n, '0': 0n };
+  var RATE_LBL = { '21': 'IVA 21 %', '10': 'IVA 10 %', '4': 'IVA 4 %', '0': 'Exento 0 %' };
+
+  /* ---------- Catálogo de ejemplo (búsqueda por SKU) ---------- */
+  var CAT = {
+    'TOR-M8-100': { d: 'Tornillo M8 (caja 100 uds)', u: 'caja', p: '24,50', t: '21' },
+    'TAL-18V': { d: 'Taladro percutor 18V', u: 'ud.', p: '89,90', t: '21' },
+    'LIB-TEC': { d: 'Libro técnico de fontanería', u: 'ud.', p: '12,00', t: '4' },
+    'SRV-INST': { d: 'Instalación a domicilio', u: 'h', p: '45,00', t: '21' }
+  };
+  var SEED = [
+    { sku: 'TOR-M8-100', q: '10', p: '24,50', dto: '10', t: '21' },
+    { sku: 'TAL-18V', q: '2', p: '89,90', dto: '0', t: '21' },
+    { sku: 'LIB-TEC', q: '5', p: '12,00', dto: '0', t: '4' }
+  ];
+  var lb = $('#lb'), locked = false, incl = false;
+
+  function taxSel(v) {
+    var s = '<select class="in" data-f="t" aria-label="Impuesto">';
+    Object.keys(RATE_LBL).forEach(function (k) { s += '<option value="' + k + '"' + (k === v ? ' selected' : '') + '>' + RATE_LBL[k] + '</option>'; });
+    return s + '</select>';
+  }
+  function addRow(d, at) {
+    d = d || {};
+    var tr = document.createElement('tr');
+    var cat = CAT[d.sku] || {};
+    tr.innerHTML =
+      '<td class="idx" data-f="idx"></td>' +
+      '<td><input class="in mono" data-f="sku" aria-label="Producto (SKU o código de barras)" autocomplete="off" value="' + (d.sku || '') + '" placeholder="Buscar..."><div class="cell-err" hidden></div></td>' +
+      '<td><input class="in" data-f="desc" aria-label="Descripción" value="' + (cat.d || d.desc || '') + '"></td>' +
+      '<td><input class="in num" data-f="q" inputmode="decimal" aria-label="Cantidad" value="' + (d.q || '') + '"></td>' +
+      '<td><input class="in" data-f="u" aria-label="Unidad" value="' + (cat.u || d.u || '') + '" readonly tabindex="-1"></td>' +
+      '<td><input class="in num" data-f="p" inputmode="decimal" aria-label="Precio unitario" value="' + (d.p || '') + '"></td>' +
+      '<td><input class="in num" data-f="dto" inputmode="decimal" aria-label="Descuento en porcentaje" value="' + (d.dto || '0') + '"></td>' +
+      '<td>' + taxSel(d.t || '21') + '</td>' +
+      '<td class="amt" data-f="amt">0,00</td>' +
+      '<td class="acts"><button class="btn icon subtle" type="button" data-act="del" aria-label="Eliminar línea"><svg class="i"><use href="#i-trash"/></svg></button></td>';
+    if (at != null && lb.children[at]) lb.insertBefore(tr, lb.children[at]); else lb.appendChild(tr);
+    renum(); recalc();
+    return tr;
+  }
+  function renum() { $$('tr', lb).forEach(function (tr, i) { $('[data-f=idx]', tr).textContent = i + 1; }); }
+  function val(tr, f) { var e = $('[data-f=' + f + ']', tr); return e ? e.value : ''; }
+
+  var errs = [];
+  function recalc() {
+    var groups = {}, order = [], N = 100n; errs = [];
+    $$('tr', lb).forEach(function (tr, i) {
+      var Q = parseDec(val(tr, 'q'), 6), P = parseDec(val(tr, 'p'), 6), D = parseDec(val(tr, 'dto'), 2);
+      var qIn = $('[data-f=q]', tr), ce = $('.cell-err', tr), skuIn = $('[data-f=sku]', tr);
+      var amtEl = $('[data-f=amt]', tr), sku = val(tr, 'sku').trim(), desc = val(tr, 'desc').trim(), used = !!(sku || desc);
+      var msg = null, field = null;
+      if (sku && !CAT[sku.toUpperCase()]) { msg = 'No existe ningún producto con el código ' + sku; field = skuIn; }
+      else if (used && (Q === null || Q <= 0n)) { msg = 'La cantidad debe ser mayor que 0'; field = qIn; }
+      $$('.in', tr).forEach(function (x) { x.removeAttribute('aria-invalid'); x.removeAttribute('aria-describedby'); });
+      if (msg) { field.setAttribute('aria-invalid', 'true'); ce.hidden = false; ce.innerHTML = '<svg class="i s"><use href="#i-alert"/></svg><span></span>'; $('span', ce).textContent = msg; errs.push({ i: i, msg: msg, el: field }); }
+      else { ce.hidden = true; }
+      if (Q === null || P === null || D === null || Q <= 0n || !used || msg) { amtEl.textContent = '0,00'; return; }
+      if (D > 10000n) D = 10000n;
+      var amt = rdiv(Q * P * (10000n - D), 100000000000000n);       // céntimos
+      amtEl.textContent = money(amt);
+      var k = val(tr, 't');
+      if (!groups[k]) { groups[k] = 0n; order.push(k); }
+      groups[k] += amt;
+    });
+    // Totales (arquitectura 8.5)
+    var html = '', sumBase = 0n, sumTax = 0n, total = 0n;
+    order.sort(function (a, b) { return Number(b) - Number(a); }).forEach(function (k) {
+      var G = groups[k], r = RATES[k], base, cuota;
+      if (!incl) { base = G; cuota = rdiv(base * r, 10000n); }
+      else { base = rdiv(G * 10000n, 10000n + r); cuota = G - base; }
+      sumBase += base; sumTax += cuota;
+      html += '<dt>Base imponible ' + (k === '0' ? 'exenta' : k + ' %') + '</dt><dd>' + money(base) + '</dd>';
+      if (k !== '0') html += '<dt class="sub2">' + RATE_LBL[k] + '</dt><dd>' + money(cuota) + '</dd>';
+    });
+    total = sumBase + sumTax;
+    if (!order.length) html = '<dt class="dim">Sin líneas</dt><dd class="dim">0,00</dd>';
+    html += '<dt class="grand">TOTAL</dt><dd class="grand">' + money(total) + ' EUR</dd>';
+    if (incl && order.length) html += '<dt class="sub2">de los cuales impuestos</dt><dd>' + money(sumTax) + '</dd>';
+    $('#tot').innerHTML = html;
+    $('#barTotal').textContent = money(total) + ' EUR';
+    $('#dc-total').textContent = money(total) + ' EUR';
+    $('#barPend').firstElementChild && ($('#barPend b').textContent = money(total) + ' EUR');
+  }
+
+  /* ---------- Resumen de errores ---------- */
+  function showErrSummary() {
+    var box = $('#errsum');
+    if (!errs.length) { box.hidden = true; return false; }
+    var h = '<svg class="i"><use href="#i-alert"/></svg><div><b>Hay ' + errs.length + (errs.length === 1 ? ' error' : ' errores') + ' en el formulario</b><ul>';
+    errs.forEach(function (e, n) { h += '<li><a href="#" data-err="' + n + '">Línea ' + (e.i + 1) + ': ' + e.msg + '</a></li>'; });
+    box.innerHTML = h + '</ul></div>'; box.hidden = false; box.focus();
+    return true;
+  }
+  $('#errsum').addEventListener('click', function (ev) { var a = ev.target.closest('a[data-err]'); if (!a) return; ev.preventDefault(); errs[+a.getAttribute('data-err')].el.focus(); });
+
+  /* ---------- Edición de líneas por teclado ---------- */
+  var FIELDS = ['sku', 'desc', 'q', 'p', 'dto', 't'];
+  function cell(tr, f) { return $('[data-f=' + f + ']', tr); }
+  function focusCell(tr, f) { var e = tr && cell(tr, f); if (e) { e.focus(); if (e.select) e.select(); } }
+  function lookup(tr) {
+    var e = cell(tr, 'sku'), code = e.value.trim().toUpperCase(), c = CAT[code];
+    if (c) { e.value = code; cell(tr, 'desc').value = c.d; cell(tr, 'u').value = c.u; if (!cell(tr, 'p').value) cell(tr, 'p').value = c.p; cell(tr, 't').value = c.t; if (!cell(tr, 'q').value) cell(tr, 'q').value = '1'; }
+    recalc();
+    if (c && tr === lb.lastElementChild) addRow();      // mantiene siempre una fila de alta vacía
+    return !!c;
+  }
+  lb.addEventListener('input', recalc);
+  lb.addEventListener('change', function (ev) { if (ev.target.getAttribute('data-f') === 'sku') lookup(ev.target.closest('tr')); else recalc(); });
+  lb.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-act=del]'); if (!b || locked) return;
+    removeRow(b.closest('tr'));
+  });
+  function removeRow(tr) {
+    var rows = $$('tr', lb), idx = rows.indexOf(tr);
+    var data = { sku: val(tr, 'sku'), q: val(tr, 'q'), p: val(tr, 'p'), dto: val(tr, 'dto'), t: val(tr, 't'), desc: val(tr, 'desc'), u: val(tr, 'u') };
+    tr.remove(); renum(); recalc();
+    if (!lb.children.length) addRow();
+    toast('Línea ' + (idx + 1) + ' eliminada', { undo: function () { addRow(data, idx); } });
+    var nx = lb.children[Math.min(idx, lb.children.length - 1)]; focusCell(nx, 'sku');
+  }
+  lb.addEventListener('keydown', function (ev) {
+    if (locked) return;
+    var t = ev.target, f = t.getAttribute && t.getAttribute('data-f'); if (!f) return;
+    var tr = t.closest('tr'), rows = $$('tr', lb), idx = rows.indexOf(tr), isSel = t.tagName === 'SELECT';
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); var n = addRow(null, idx + 1); focusCell(n, 'sku'); return; }
+    if ((ev.key === 'Delete' || ev.key === 'Backspace') && (ev.ctrlKey || ev.metaKey)) { ev.preventDefault(); removeRow(tr); return; }
+    if (ev.altKey && (ev.key === 'ArrowUp' || ev.key === 'ArrowDown')) {
+      ev.preventDefault(); var to = ev.key === 'ArrowUp' ? idx - 1 : idx + 1; if (to < 0 || to >= rows.length) return;
+      if (ev.key === 'ArrowUp') lb.insertBefore(tr, rows[to]); else lb.insertBefore(rows[to], tr);
+      renum(); focusCell(tr, f); return;
+    }
+    if (ev.key === 'Enter' && !isSel) {
+      ev.preventDefault();
+      if (f === 'sku') { if (lookup(tr)) focusCell(tr, 'q'); else recalc(); return; }
+      var next = rows[idx + 1] || addRow(); focusCell(next, f); return;
+    }
+    if ((ev.key === 'ArrowDown' || ev.key === 'ArrowUp') && !isSel && !ev.altKey) {
+      var tgt = rows[idx + (ev.key === 'ArrowDown' ? 1 : -1)]; if (tgt) { ev.preventDefault(); focusCell(tgt, f); } return;
+    }
+    if (ev.key === 'Tab' && !ev.shiftKey && f === 't' && idx === rows.length - 1) {
+      ev.preventDefault(); var nr = addRow(); focusCell(nr, 'sku'); return;
+    }
+    if (ev.key === 'Escape') { t.blur(); }
+  });
+
+  /* ---------- Precios con / sin impuestos ---------- */
+  $$('input[name=prec]').forEach(function (r) {
+    r.addEventListener('change', function () {
+      incl = this.value === 'incl';
+      $('#thPrice').textContent = incl ? 'Precio (imp. incl.)' : 'Precio (sin imp.)';
+      recalc();
+      toast(incl ? 'Los precios se interpretan con impuestos incluidos' : 'Los precios se interpretan sin impuestos');
+    });
+  });
+
+  /* ---------- Confirmar factura (acción irreversible) ---------- */
+  var dlg = $('#dlgConfirm');
+  $('#btnConfirm').addEventListener('click', function () {
+    recalc();
+    if (showErrSummary()) return;
+    if (typeof dlg.showModal === 'function') dlg.showModal(); else doConfirm();
+  });
+  dlg.addEventListener('close', function () { if (dlg.returnValue === 'ok') doConfirm(); });
+  function doConfirm() {
+    locked = true;
+    $$('#v-factura .in').forEach(function (x) { x.setAttribute('readonly', 'readonly'); if (x.tagName === 'SELECT') x.disabled = true; });
+    $$('#v-factura input[type=radio]').forEach(function (x) { x.disabled = true; });
+    $$('.acts', lb).forEach(function (x) { x.style.visibility = 'hidden'; });
+    $('#lhint').hidden = true; $('#errsum').hidden = true;
+    $('#h-fac').textContent = 'Factura FV-2026-0043'; $('#crumbNum').textContent = 'FV-2026-0043';
+    var b = $('#stBadge'); b.className = 'badge st-confirmed'; b.innerHTML = '<svg class="i"><use href="#i-check"/></svg>Confirmado';
+    $('#payBadge').hidden = false; $('#barPend').hidden = false;
+    $('#btnConfirm').hidden = true; $('#btnSave').hidden = true; $('#btnPay').hidden = false; $('#lockedNote').hidden = false;
+    $('#totNote').textContent = 'Totales oficiales calculados por el servidor.';
+    var li = document.createElement('li'); li.innerHTML = '<b>Nico Pérez</b> confirmó la factura · asignado FV-2026-0043<span class="sub">12/11/2026 09:47</span>'; $('#tl').insertBefore(li, $('#tl').firstChild);
+    toast('Factura FV-2026-0043 confirmada');
+    $('#btnPay').focus();
+  }
+  $('#btnSave').addEventListener('click', function () { recalc(); if (!showErrSummary()) toast('Borrador guardado'); });
+  $('#btnPay').addEventListener('click', function () { toast('En la aplicación real se abre el registro de cobro (docs/07-diseno-ui.md, 7.17)'); });
+  $('#btnReset').addEventListener('click', function () { location.reload(); });
+
+  /* ---------- Paleta de comandos ---------- */
+  var pal = $('#pal'), palIn = $('#palIn'), palList = $('#palList');
+  var CMDS = [
+    ['Ir a', 'Dashboard', '#dashboard'], ['Ir a', 'Facturas de venta', '#factura'], ['Ir a', 'Pedidos', '#pedidos'], ['Ir a', 'Stock', '#stock'], ['Ir a', 'Clientes', '#clientes'], ['Ir a', 'Usuarios', '#usuarios'],
+    ['Crear', 'Nueva factura', '#factura'], ['Crear', 'Nuevo presupuesto', '#presupuestos'], ['Crear', 'Nuevo cliente', '#clientes'], ['Crear', 'Ajuste de stock', '#ajustes']
+  ];
+  var act = 0, shown = [];
+  function renderPal() {
+    var q = palIn.value.trim().toLowerCase(), lastG = '', h = '';
+    shown = CMDS.filter(function (c) { return !q || c[1].toLowerCase().indexOf(q) > -1; });
+    if (act >= shown.length) act = 0;
+    shown.forEach(function (c, i) {
+      if (c[0] !== lastG) { h += '<li role="presentation" class="grpt">' + c[0] + '</li>'; lastG = c[0]; }
+      h += '<li role="presentation"><a href="' + c[2] + '" role="option" id="pc' + i + '" aria-selected="' + (i === act) + '">' + c[1] + '</a></li>';
+    });
+    palList.innerHTML = h || '<li class="grpt" role="presentation">Sin resultados</li>';
+    var cur = $('#pc' + act); if (cur) palIn.setAttribute('aria-activedescendant', 'pc' + act);
+  }
+  function openPal() { palIn.value = ''; act = 0; renderPal(); if (!pal.open) pal.showModal(); palIn.focus(); }
+  $('#palBtn').addEventListener('click', openPal);
+  palIn.addEventListener('input', function () { act = 0; renderPal(); });
+  palIn.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); act = Math.min(act + 1, shown.length - 1); renderPal(); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); act = Math.max(act - 1, 0); renderPal(); }
+    else if (ev.key === 'Enter' && shown[act]) { ev.preventDefault(); location.hash = shown[act][2]; pal.close(); }
+  });
+  palList.addEventListener('click', function () { pal.close(); });
+  pal.addEventListener('click', function (ev) { if (ev.target === pal) pal.close(); });
+
+  /* ---------- Atajos globales ---------- */
+  document.addEventListener('keydown', function (ev) {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'k') { ev.preventDefault(); openPal(); }
+    else if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 's' && !$('#v-factura').hidden) { ev.preventDefault(); if (!locked) $('#btnSave').click(); }
+    else if (ev.altKey && ev.key === 'Enter' && !$('#v-factura').hidden && !locked) { ev.preventDefault(); $('#btnConfirm').click(); }
+  });
+
+  /* ---------- Arranque ---------- */
+  SEED.forEach(function (d) { addRow(d); });
+  addRow();                                  // fila de alta vacía, como en el LinesEditor real
+  recalc();
+})();
+</script>
+</body>
+</html>

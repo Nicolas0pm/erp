@@ -1,0 +1,30 @@
+# PostgreSQL 17 local para desarrollo. Solo para BD vacia: los scripts de
+# /docker-entrypoint-initdb.d se ejecutan UNA vez, al crear el volumen.
+#   docker compose up -d          # crea la BD, aplica schema.sql y seed.sql
+#   docker compose down -v        # destruye contenedor y volumen (reinicia desde cero)
+# Las credenciales de abajo son solo de desarrollo; sobrescribelas con variables
+# de entorno o un .env no versionado. No uses estos valores fuera de tu maquina.
+services:
+  postgres:
+    image: postgres:17
+    container_name: erp-postgres
+    environment:
+      POSTGRES_DB: erp
+      POSTGRES_USER: erp_owner
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-erp_owner_dev_only}
+      ERP_APP_PASSWORD: ${ERP_APP_PASSWORD:-erp_app_dev_only}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - erp_pgdata:/var/lib/postgresql/data
+      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - ./docker-init/03-app-login.sh:/docker-entrypoint-initdb.d/03-app-login.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U erp_owner -d erp"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  erp_pgdata:

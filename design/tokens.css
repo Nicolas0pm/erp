@@ -1,0 +1,243 @@
+/* ERP — tokens de diseño (fuente única). Ver docs/07-diseno-ui.md §3.
+   Los contrastes de cada par texto/fondo están verificados en el documento (WCAG 2.1 AA).
+   Se carga DESPUÉS de @mantine/core/styles.css y se enlaza con
+   cssVariablesResolver (theme.ts). El esquema oscuro se activa con data-mantine-color-scheme="dark". */
+
+:root {
+  /* ---------- Tipografía ---------- */
+  --erp-font-sans: "Inter Variable", Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --erp-font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+  --erp-fs-xs: 0.75rem;     /* 12 */
+  --erp-fs-sm: 0.8125rem;   /* 13  tablas densas, metadatos */
+  --erp-fs-md: 0.875rem;    /* 14  texto base y controles */
+  --erp-fs-lg: 1rem;        /* 16  énfasis, inputs en táctil */
+  --erp-fs-xl: clamp(1.125rem, 1.05rem + 0.3vw, 1.25rem);   /* 18-20 título de sección */
+  --erp-fs-2xl: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);     /* 20-24 título de página */
+  --erp-fs-3xl: clamp(1.5rem, 1.25rem + 1vw, 1.875rem);     /* 24-30 cifras de KPI */
+  --erp-lh-tight: 1.25;
+  --erp-lh-base: 1.45;
+  --erp-fw-regular: 400;
+  --erp-fw-medium: 500;
+  --erp-fw-semibold: 600;
+
+  /* ---------- Espaciado (base 4 px) ---------- */
+  --erp-sp-0: 0;
+  --erp-sp-1: 0.25rem;  /* 4  */
+  --erp-sp-2: 0.5rem;   /* 8  */
+  --erp-sp-3: 0.75rem;  /* 12 */
+  --erp-sp-4: 1rem;     /* 16 */
+  --erp-sp-5: 1.5rem;   /* 24 */
+  --erp-sp-6: 2rem;     /* 32 */
+  --erp-sp-7: 3rem;     /* 48 */
+
+  /* ---------- Radios ---------- */
+  --erp-r-xs: 2px;
+  --erp-r-sm: 4px;
+  --erp-r-md: 6px;   /* controles y botones */
+  --erp-r-lg: 8px;   /* tarjetas, paneles */
+  --erp-r-xl: 12px;  /* modales, popovers grandes */
+  --erp-r-pill: 999px;
+
+  /* ---------- Movimiento ---------- */
+  --erp-dur-fast: 120ms;
+  --erp-dur-base: 200ms;
+  --erp-ease: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---------- Capas ---------- */
+  --erp-z-sticky: 100;
+  --erp-z-drawer: 200;
+  --erp-z-modal: 300;
+  --erp-z-popover: 400;
+  --erp-z-toast: 500;
+
+  /* ---------- Estructura (shell) ---------- */
+  --erp-header-h: 52px;
+  --erp-nav-w: 232px;
+  --erp-nav-w-collapsed: 60px;
+  --erp-content-max: 1440px;
+
+  /* ---------- Densidad: normal (por defecto en puntero fino) ---------- */
+  --erp-control-h: 34px;
+  --erp-row-h: 38px;
+  --erp-cell-px: 10px;
+  --erp-page-px: 24px;
+  --erp-gap: 16px;
+  --erp-target-min: 24px; /* WCAG 2.2 AA 2.5.8 */
+}
+/* Densidad compacta (preferencia de usuario) */
+[data-erp-density="compact"] {
+  --erp-control-h: 30px;
+  --erp-row-h: 32px;
+  --erp-cell-px: 8px;
+  --erp-page-px: 16px;
+  --erp-gap: 12px;
+}
+/* Táctil: objetivos de 44 px (tablet y cualquier puntero grueso) */
+@media (pointer: coarse) {
+  :root, [data-erp-density] {
+    --erp-control-h: 44px;
+    --erp-row-h: 48px;
+    --erp-cell-px: 12px;
+    --erp-page-px: 16px;
+    --erp-gap: 16px;
+    --erp-target-min: 44px;
+    --erp-fs-md: 1rem;
+  }
+}
+
+/* ======================= ESQUEMA CLARO ======================= */
+:root,
+[data-mantine-color-scheme="light"] {
+  color-scheme: light;
+
+  --erp-bg-app: #f4f6f9;
+  --erp-bg-surface: #ffffff;
+  --erp-bg-subtle: #eef1f5;        /* cabeceras de tabla, zonas secundarias */
+  --erp-bg-hover: #f0f3f8;
+  --erp-bg-selected: #e3edfc;
+  --erp-bg-overlay: rgba(16, 24, 40, 0.5);
+
+  --erp-border: #dde1e8;           /* decorativo (separadores) */
+  --erp-border-strong: #c6cbd6;
+  --erp-border-input: #7a8294;     /* controles: 3.85:1 sobre blanco */
+
+  --erp-text: #1b1f29;
+  --erp-text-2: #444b5c;
+  --erp-text-dim: #5b6376;
+  --erp-text-placeholder: #6b7387;
+  --erp-text-on-primary: #ffffff;
+  --erp-link: #1d5fc4;
+
+  --erp-primary: #1d5fc4;
+  --erp-primary-hover: #174ca0;
+  --erp-primary-soft: #dce9fd;
+  --erp-focus: #2f76e0;
+
+  /* Navegación lateral (oscura en ambos esquemas) */
+  --erp-nav-bg: #1b2433;
+  --erp-nav-hover: #243049;
+  --erp-nav-active-bg: #2c3b57;
+  --erp-nav-text: #d5d9e2;
+  --erp-nav-dim: #a9b3c6;
+  --erp-nav-active-text: #ffffff;
+  --erp-nav-focus: #a9c7fa;
+
+  /* Semánticos: fg sobre blanco y fg sobre su tinte */
+  --erp-success: #177a3c;  --erp-success-fg: #0f6130;  --erp-success-bg: #d6f2e1;
+  --erp-warning: #8a5a00;  --erp-warning-fg: #7a4b00;  --erp-warning-bg: #fdebc8;
+  --erp-danger: #b42323;   --erp-danger-fg: #9b1c1c;   --erp-danger-bg: #fadcdc;
+  --erp-info: #0e5a74;     --erp-info-fg: #0e5a74;     --erp-info-bg: #d9f0f7;
+  --erp-danger-solid: #c42b2b;   /* botón destructivo, texto blanco 5.63:1 */
+
+  /* Estados de documento: texto / fondo (todos >= 6.3:1) */
+  --erp-st-draft-fg: #444b5c;      --erp-st-draft-bg: #e8ebf0;
+  --erp-st-sent-fg: #0e5a74;       --erp-st-sent-bg: #d9f0f7;
+  --erp-st-confirmed-fg: #174ca0;  --erp-st-confirmed-bg: #dce9fd;
+  --erp-st-partial-fg: #7a4b00;    --erp-st-partial-bg: #fdebc8;
+  --erp-st-delivered-fg: #0b5d5b;  --erp-st-delivered-bg: #d4f1ee;
+  --erp-st-invoiced-fg: #4a2e94;   --erp-st-invoiced-bg: #e7e0fa;
+  --erp-st-paid-fg: #0f6130;       --erp-st-paid-bg: #d6f2e1;
+  --erp-st-overdue-fg: #9b1c1c;    --erp-st-overdue-bg: #fadcdc;
+  --erp-st-expired-fg: #6b3a14;    --erp-st-expired-bg: #f5e4d3;
+  --erp-st-cancelled-fg: #4b5263;  --erp-st-cancelled-bg: #eef0f4;
+  --erp-st-closed-fg: #2e3442;     --erp-st-closed-bg: #dde1e8;
+
+  /* Sombras */
+  --erp-sh-xs: 0 1px 2px rgba(16, 24, 40, 0.06);
+  --erp-sh-sm: 0 1px 3px rgba(16, 24, 40, 0.1), 0 1px 2px rgba(16, 24, 40, 0.06);
+  --erp-sh-md: 0 4px 12px rgba(16, 24, 40, 0.12);   /* menús, popovers */
+  --erp-sh-lg: 0 12px 32px rgba(16, 24, 40, 0.18);  /* modales */
+}
+
+/* ======================= ESQUEMA OSCURO ======================= */
+[data-mantine-color-scheme="dark"] {
+  color-scheme: dark;
+
+  --erp-bg-app: #1a1e28;
+  --erp-bg-surface: #222733;
+  --erp-bg-subtle: #2b303e;
+  --erp-bg-hover: #2b303e;
+  --erp-bg-selected: #173a6e;
+  --erp-bg-overlay: rgba(6, 8, 12, 0.65);
+
+  --erp-border: #343a4a;
+  --erp-border-strong: #454c5e;
+  --erp-border-input: #6a7287;     /* 3.11:1 sobre superficie */
+
+  --erp-text: #e6e9f0;
+  --erp-text-2: #b4bac7;
+  --erp-text-dim: #98a0b0;
+  --erp-text-placeholder: #8e96a8;
+  --erp-text-on-primary: #0c1a33;  /* botón primario oscuro: texto oscuro sobre azul claro */
+  --erp-link: #7cabf7;
+
+  --erp-primary: #7cabf7;
+  --erp-primary-hover: #a9c7fa;
+  --erp-primary-soft: #173a6e;
+  --erp-focus: #a9c7fa;
+
+  --erp-nav-bg: #12151c;
+  --erp-nav-hover: #1c212d;
+  --erp-nav-active-bg: #2a3a5c;
+  --erp-nav-text: #c9ceda;
+  --erp-nav-dim: #98a0b0;
+  --erp-nav-active-text: #ffffff;
+  --erp-nav-focus: #a9c7fa;
+
+  --erp-success: #6fd39a;  --erp-success-fg: #7edba3;  --erp-success-bg: #0f4026;
+  --erp-warning: #f5c760;  --erp-warning-fg: #f5c760;  --erp-warning-bg: #4a3508;
+  --erp-danger: #ff8a8a;   --erp-danger-fg: #ffa3a3;   --erp-danger-bg: #5a1b1b;
+  --erp-info: #8fd6ec;     --erp-info-fg: #8fd6ec;     --erp-info-bg: #12394a;
+  --erp-danger-solid: #ff8a8a;   /* con texto oscuro #1b1f29 */
+
+  --erp-st-draft-fg: #c9ceda;      --erp-st-draft-bg: #343a4a;
+  --erp-st-sent-fg: #8fd6ec;       --erp-st-sent-bg: #12394a;
+  --erp-st-confirmed-fg: #a9c7fa;  --erp-st-confirmed-bg: #173a6e;
+  --erp-st-partial-fg: #f5c760;    --erp-st-partial-bg: #4a3508;
+  --erp-st-delivered-fg: #7fdad3;  --erp-st-delivered-bg: #0f3f3d;
+  --erp-st-invoiced-fg: #c9b8f5;   --erp-st-invoiced-bg: #392466;
+  --erp-st-paid-fg: #7edba3;       --erp-st-paid-bg: #0f4026;
+  --erp-st-overdue-fg: #ffa3a3;    --erp-st-overdue-bg: #5a1b1b;
+  --erp-st-expired-fg: #ebb98a;    --erp-st-expired-bg: #4a2a10;
+  --erp-st-cancelled-fg: #a5acbb;  --erp-st-cancelled-bg: #2b303e;
+  --erp-st-closed-fg: #d5d9e2;     --erp-st-closed-bg: #454c5e;
+
+  --erp-sh-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --erp-sh-sm: 0 1px 3px rgba(0, 0, 0, 0.5);
+  --erp-sh-md: 0 4px 12px rgba(0, 0, 0, 0.55);
+  --erp-sh-lg: 0 12px 32px rgba(0, 0, 0, 0.65);
+}
+
+/* ======================= BASE ======================= */
+body {
+  font-family: var(--erp-font-sans);
+  font-size: var(--erp-fs-md);
+  line-height: var(--erp-lh-base);
+  color: var(--erp-text);
+  background: var(--erp-bg-app);
+  -webkit-font-smoothing: antialiased;
+}
+/* Cifras alineadas en columnas de importes y cantidades */
+.erp-num, td.num, th.num, input.num { font-variant-numeric: tabular-nums; text-align: right; }
+
+/* Foco visible: anillo de 2 px + separación de 2 px (WCAG 2.4.7 / 1.4.11) */
+:focus-visible {
+  outline: 2px solid var(--erp-focus);
+  outline-offset: 2px;
+  border-radius: var(--erp-r-sm);
+}
+.erp-nav :focus-visible { outline-color: var(--erp-nav-focus); }
+
+/* Movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* Alto contraste forzado (Windows) */
+@media (forced-colors: active) {
+  .erp-badge { border: 1px solid CanvasText; }
+}
