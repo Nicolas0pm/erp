@@ -17,6 +17,8 @@ export interface GenerateLine {
   /** Columnas informativas (pedido, recibido...) ya formateadas. */
   info: string[];
   pending: string;
+  /** Si existe, la línea no se puede seleccionar (p. ej. servicios: "no se entregan"). */
+  disabledReason?: string;
 }
 
 export interface GenerateSelection {
@@ -57,7 +59,7 @@ export function GenerateDocumentDialog({ opened, onClose, title, confirmLabel, l
 
   const lines = q.data ?? [];
   const qty: Record<string, string> = Object.fromEntries(lines.map((l) => [l.id, qtyEdits[l.id] ?? l.pending]));
-  const checked: Record<string, boolean> = Object.fromEntries(lines.map((l) => [l.id, checkEdits[l.id] ?? compareDecimal(l.pending, '0') > 0]));
+  const checked: Record<string, boolean> = Object.fromEntries(lines.map((l) => [l.id, checkEdits[l.id] ?? (compareDecimal(l.pending, '0') > 0 && !l.disabledReason)]));
   const over = (l: GenerateLine) => compareDecimal(qty[l.id] || '0', l.pending) > 0;
   const selected = lines.filter((l) => checked[l.id] && compareDecimal(qty[l.id] || '0', '0') > 0);
   const anyOver = selected.some(over);
@@ -97,8 +99,8 @@ export function GenerateDocumentDialog({ opened, onClose, title, confirmLabel, l
             <Table.Tbody>
               {lines.map((l) => (
                 <Table.Tr key={l.id}>
-                  <Table.Td><Checkbox aria-label={t('generate.selectLine', { name: l.label })} checked={!!checked[l.id]} onChange={(e) => setChecked((c) => ({ ...c, [l.id]: e.currentTarget.checked }))} /></Table.Td>
-                  <Table.Td><Text size="sm">{l.label}</Text>{l.description && l.description !== l.label && <Text size="xs" c="dimmed">{l.description}</Text>}</Table.Td>
+                  <Table.Td><Checkbox aria-label={t('generate.selectLine', { name: l.label })} disabled={!!l.disabledReason} checked={!!checked[l.id]} onChange={(e) => setChecked((c) => ({ ...c, [l.id]: e.currentTarget.checked }))} /></Table.Td>
+                  <Table.Td><Text size="sm">{l.label}</Text>{l.description && l.description !== l.label && <Text size="xs" c="dimmed">{l.description}</Text>}{l.disabledReason && <Text size="xs" c="dimmed">{l.disabledReason}</Text>}</Table.Td>
                   {l.info.map((v, i) => <Table.Td key={i} ta="right" className="erp-num">{v}</Table.Td>)}
                   <Table.Td ta="right" className="erp-num">{l.pending}{l.uom ? ` ${l.uom}` : ''}</Table.Td>
                   <Table.Td>
@@ -111,7 +113,7 @@ export function GenerateDocumentDialog({ opened, onClose, title, confirmLabel, l
                       minDecimals={2}
                       min="0"
                       error={over(l) ? t('generate.exceeds') : undefined}
-                      disabled={!checked[l.id]}
+                      disabled={!checked[l.id] || !!l.disabledReason}
                     />
                   </Table.Td>
                 </Table.Tr>

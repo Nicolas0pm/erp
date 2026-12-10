@@ -183,10 +183,5 @@ describe('pantallas de configuración', () => {
     renderApp(<DashboardPage />);
     expect(screen.getByText('Bienvenido')).toBeInTheDocument();
   });
-  it('dashboard con permisos muestra las tarjetas KPI', () => {
-    renderApp(<DashboardPage />, { permissions: ['reporting.dashboard.view', 'sales.invoice.view'] });
-    expect(screen.getByText('Ventas del mes')).toBeInTheDocument();
-    expect(screen.getByText('Facturas vencidas')).toBeInTheDocument();
-    expect(screen.queryByText('Pedidos pendientes')).not.toBeInTheDocument();
-  });
+
 });

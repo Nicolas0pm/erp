@@ -14,7 +14,7 @@
     "emptyHint": "Crea el primero para empezar.", "searchPlaceholder": "Buscar por nombre, código o NIF…", "code": "Código", "codeHint": "Se autogenera si se deja vacío",
     "name": "Nombre / razón social", "legalName": "Razón social", "tradeName": "Nombre comercial", "taxId": "NIF / ID fiscal", "city": "Ciudad", "email": "Correo", "phone": "Teléfono", "web": "Web", "notes": "Notas",
     "sections": "Secciones de la ficha", "tabHasErrors": "Esta pestaña tiene errores",
-    "tabs": { "general": "Datos generales", "addresses": "Direcciones", "contacts": "Contactos", "conditions": "Condiciones" },
+    "tabs": { "general": "Datos generales", "addresses": "Direcciones", "contacts": "Contactos", "conditions": "Condiciones", "documents": "Documentos" },
     "addressN": "Dirección {{n}}", "removeAddress": "Eliminar dirección {{n}}", "addAddress": "Añadir dirección", "addrType": "Tipo", "addrLabel": "Etiqueta", "billing": "Fiscal", "delivery": "Entrega", "principal": "Principal",
     "contactN": "Contacto {{n}}", "removeContact": "Eliminar contacto {{n}}", "addContact": "Añadir contacto", "noContacts": "Sin contactos", "contactName": "Nombre", "contactRole": "Cargo", "primaryContact": "Contacto principal",
     "banks": "Datos bancarios", "bankN": "Cuenta {{n}}", "removeBank": "Eliminar cuenta {{n}}", "addBank": "Añadir cuenta", "holder": "Titular",

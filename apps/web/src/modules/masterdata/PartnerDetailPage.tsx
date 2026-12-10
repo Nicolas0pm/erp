@@ -1,3 +1,4 @@
+import { CustomerSummary } from '@/modules/sales/CustomerSummary';
 import { useState } from 'react';
 import { ActionIcon, Alert, Anchor, Badge, Button, Checkbox, Group, Menu, Paper, SimpleGrid, Stack, Tabs, Text } from '@mantine/core';
 import { notifications } from '@mantine/notifications';
@@ -145,7 +146,7 @@ function PartnerTabs({ kind, excludeId }: { kind: PartnerKind; excludeId?: strin
   const { can } = usePermissions();
   const [sp, setSp] = useSearchParams();
   const tab = sp.get('tab') ?? 'general';
-  const { formState: { errors } } = useFormContext<V>();
+  const { formState: { errors }, getValues } = useFormContext<V>();
   const terms = usePaymentTermOptions();
   const methods = usePaymentMethodOptions();
   const [matches, setMatches] = useState<TaxIdMatch[]>([]);
@@ -171,6 +172,7 @@ function PartnerTabs({ kind, excludeId }: { kind: PartnerKind; excludeId?: strin
         <Tabs.Tab value="addresses">{label('partners.tabs.addresses', ['addresses'])}</Tabs.Tab>
         <Tabs.Tab value="contacts">{label('partners.tabs.contacts', ['contacts'])}</Tabs.Tab>
         <Tabs.Tab value="conditions">{label('partners.tabs.conditions', ['payment_term_id', 'payment_method_id', 'credit_limit', 'bank_accounts'])}</Tabs.Tab>
+        {customer && excludeId && <Tabs.Tab value="documents">{t('partners.tabs.documents')}</Tabs.Tab>}
       </Tabs.List>
       <Tabs.Panel value="general" pt="md">
         <Stack gap="md">
@@ -209,6 +211,9 @@ function PartnerTabs({ kind, excludeId }: { kind: PartnerKind; excludeId?: strin
           {!customer && <BanksSection />}
         </Stack>
       </Tabs.Panel>
+      {customer && excludeId && (
+        <Tabs.Panel value="documents" pt="md"><CustomerSummary customerId={excludeId} creditLimit={getValues('credit_limit') || null} /></Tabs.Panel>
+      )}
     </Tabs>
   );
 }

@@ -1,5 +1,5 @@
 import { Anchor, Button, Group, Paper, Skeleton, Stack, Text } from '@mantine/core';
-import { IconFileInvoice, IconPackageImport, IconReceipt, IconShoppingCart, IconAdjustments, IconCash } from '@tabler/icons-react';
+import { IconFileInvoice, IconPackageImport, IconReceipt, IconShoppingCart, IconAdjustments, IconCash, IconFileText, IconTruckDelivery } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -15,10 +15,16 @@ export const DOC_ROUTES: Record<string, string> = {
   supplier_invoice: '/purchases/invoices',
   inventory_adjustment: '/inventory/adjustments',
   payment: '/treasury/payments',
+  sales_quote: '/sales/quotes',
+  sales_order: '/sales/orders',
+  sales_delivery: '/sales/deliveries',
+  sales_invoice: '/sales/invoices',
+  sales_credit_note: '/sales/invoices',
 };
 const ICONS: Record<string, typeof IconReceipt> = {
   purchase_order: IconShoppingCart, purchase_receipt: IconPackageImport, supplier_invoice: IconFileInvoice,
   inventory_adjustment: IconAdjustments, payment: IconCash,
+  sales_quote: IconFileText, sales_order: IconShoppingCart, sales_delivery: IconTruckDelivery, sales_invoice: IconFileInvoice, sales_credit_note: IconFileInvoice,
 };
 
 export function docHref(r: Pick<RelatedDocRef, 'type' | 'id'>): string | null {

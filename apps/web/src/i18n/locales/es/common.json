@@ -1,16 +1,52 @@
 {
-  "common": { "yes": "Sí", "no": "No" },
+  "common": {
+    "yes": "Sí",
+    "no": "No"
+  },
   "actions": {
-    "save": "Guardar", "cancel": "Cancelar", "confirm": "Confirmar", "edit": "Editar", "delete": "Eliminar", "retry": "Reintentar",
-    "copy": "Copiar", "copied": "Copiado", "logout": "Salir", "reload": "Recargar", "saved": "Guardado", "deleted": "Eliminado"
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "confirm": "Confirmar",
+    "edit": "Editar",
+    "delete": "Eliminar",
+    "retry": "Reintentar",
+    "copy": "Copiar",
+    "copied": "Copiado",
+    "logout": "Salir",
+    "reload": "Recargar",
+    "saved": "Guardado",
+    "deleted": "Eliminado"
   },
   "status": {
-    "draft": "Borrador", "sent": "Enviado", "confirmed": "Confirmado", "partial": "Parcial", "delivered": "Entregado", "invoiced": "Facturado",
-    "paid": "Pagado", "overdue": "Vencido", "expired": "Caducado", "cancelled": "Anulado", "closed": "Cerrado", "active": "Activo",
-    "inactive": "Inactivo", "locked": "Bloqueado", "system": "De sistema", "custom": "Personalizado",
-    "validated": "Validado", "received": "Recibido", "received_partial": "Recibido parcial", "posted": "Registrado", "pending": "Pendiente"
+    "draft": "Borrador",
+    "sent": "Enviado",
+    "confirmed": "Confirmado",
+    "partial": "Parcial",
+    "delivered": "Entregado",
+    "invoiced": "Facturado",
+    "paid": "Pagado",
+    "overdue": "Vencido",
+    "expired": "Caducado",
+    "cancelled": "Anulado",
+    "closed": "Cerrado",
+    "active": "Activo",
+    "inactive": "Inactivo",
+    "locked": "Bloqueado",
+    "system": "De sistema",
+    "custom": "Personalizado",
+    "accepted": "Aceptado",
+    "rejected": "Rechazado",
+    "validated": "Validado",
+    "received": "Recibido",
+    "received_partial": "Recibido parcial",
+    "posted": "Registrado",
+    "pending": "Pendiente"
   },
-  "states": { "loading": "Cargando", "unavailable": "No disponible", "updatedAt": "Actualizado {{time}}" },
+  "states": {
+    "loading": "Cargando",
+    "unavailable": "No disponible",
+    "updatedAt": "Actualizado {{time}}"
+  },
   "errors": {
     "generic": "Ha ocurrido un error. Inténtalo de nuevo; si persiste, indica el ID de petición.",
     "network": "No se pudo conectar con el servidor. Comprueba tu conexión.",
@@ -84,70 +120,226 @@
       "TOO_MANY_ATTEMPTS": "Demasiados intentos. Espera un momento.",
       "ACCOUNT_LOCKED": "Cuenta bloqueada temporalmente",
       "NETWORK_ERROR": "No se pudo conectar con el servidor",
-      "INTERNAL_ERROR": "Error interno del servidor"
+      "INTERNAL_ERROR": "Error interno del servidor",
+      "QUOTE_EXPIRED": "El presupuesto ha caducado: reábrelo con una nueva fecha de validez",
+      "QUOTE_NOT_ACCEPTED": "El presupuesto debe estar aceptado para convertirlo en pedido",
+      "ALREADY_CONVERTED": "El presupuesto ya se convirtió en pedido",
+      "DATE_BEFORE_LAST_INVOICE": "La fecha es anterior a la última factura emitida de la serie",
+      "FISCAL_YEAR_CLOSED": "El ejercicio fiscal de esa fecha está cerrado",
+      "CREDIT_EXCEEDS_INVOICED": "No se puede abonar más de lo facturado",
+      "SERVICE_LINE_NOT_DELIVERABLE": "Los servicios no se entregan",
+      "MIXED_CUSTOMERS": "Los documentos son de clientes distintos",
+      "PARTNER_INACTIVE": "El tercero está inactivo",
+      "PRODUCT_INACTIVE": "El producto está inactivo",
+      "UOM_CATEGORY_MISMATCH": "La unidad no es de la categoría del producto",
+      "CREDIT_LIMIT_EXCEEDED": "Se supera el límite de crédito del cliente"
     }
   },
   "validation": {
-    "required": "Este campo es obligatorio", "email": "Correo electrónico no válido", "decimal": "Número no válido",
-    "positive": "Debe ser mayor que 0", "belowMin": "Valor demasiado bajo", "aboveMax": "Valor demasiado alto", "tooLong": "Texto demasiado largo",
-    "integer": "Debe ser un número entero", "range": "Valor fuera de rango", "passwordMin": "Mínimo 10 caracteres", "passwordMismatch": "Las contraseñas no coinciden",
-    "dateOrder": "La fecha final no puede ser anterior a la inicial", "percentSum": "Los porcentajes deben sumar 100", "iban": "IBAN no válido",
-    "oneBilling": "Debe haber exactamente una dirección fiscal principal", "onePrimary": "Solo puede haber un contacto principal"
+    "required": "Este campo es obligatorio",
+    "email": "Correo electrónico no válido",
+    "decimal": "Número no válido",
+    "positive": "Debe ser mayor que 0",
+    "belowMin": "Valor demasiado bajo",
+    "aboveMax": "Valor demasiado alto",
+    "tooLong": "Texto demasiado largo",
+    "integer": "Debe ser un número entero",
+    "range": "Valor fuera de rango",
+    "passwordMin": "Mínimo 10 caracteres",
+    "passwordMismatch": "Las contraseñas no coinciden",
+    "dateOrder": "La fecha final no puede ser anterior a la inicial",
+    "percentSum": "Los porcentajes deben sumar 100",
+    "iban": "IBAN no válido",
+    "oneBilling": "Debe haber exactamente una dirección fiscal principal",
+    "onePrimary": "Solo puede haber un contacto principal"
   },
   "fields": {
-    "invalidAmount": "Importe no válido", "belowMin": "Valor demasiado bajo", "aboveMax": "Valor demasiado alto", "qtyPositive": "La cantidad debe ser mayor que 0",
-    "date": "Fecha", "from": "Desde", "to": "Hasta", "presets": "Periodos",
-    "preset": { "today": "Hoy", "thisMonth": "Este mes", "lastMonth": "Mes anterior", "quarter": "Trimestre", "year": "Ejercicio" }
+    "invalidAmount": "Importe no válido",
+    "belowMin": "Valor demasiado bajo",
+    "aboveMax": "Valor demasiado alto",
+    "qtyPositive": "La cantidad debe ser mayor que 0",
+    "date": "Fecha",
+    "from": "Desde",
+    "to": "Hasta",
+    "presets": "Periodos",
+    "preset": {
+      "today": "Hoy",
+      "thisMonth": "Este mes",
+      "lastMonth": "Mes anterior",
+      "quarter": "Trimestre",
+      "year": "Ejercicio"
+    }
   },
   "form": {
-    "label": "Formulario", "requiredLegend": "* obligatorio", "errorCount_one": "Hay {{count}} error en el formulario", "errorCount_other": "Hay {{count}} errores en el formulario",
-    "actionBar": "Acciones del formulario", "unsaved": "Hay cambios sin guardar", "leaveTitle": "¿Salir sin guardar?", "leaveMessage": "Tienes cambios sin guardar. Si sales, se perderán.", "leave": "Salir"
+    "label": "Formulario",
+    "requiredLegend": "* obligatorio",
+    "errorCount_one": "Hay {{count}} error en el formulario",
+    "errorCount_other": "Hay {{count}} errores en el formulario",
+    "actionBar": "Acciones del formulario",
+    "unsaved": "Hay cambios sin guardar",
+    "leaveTitle": "¿Salir sin guardar?",
+    "leaveMessage": "Tienes cambios sin guardar. Si sales, se perderán.",
+    "leave": "Salir"
   },
   "conflict": {
-    "title": "Conflicto de versión", "message": "Otra persona ha modificado este registro. Tus cambios no se han guardado.", "viewChanges": "Ver mis cambios",
-    "myChanges": "Mis cambios", "noChanges": "Sin cambios locales", "reload": "Recargar registro"
+    "title": "Conflicto de versión",
+    "message": "Otra persona ha modificado este registro. Tus cambios no se han guardado.",
+    "viewChanges": "Ver mis cambios",
+    "myChanges": "Mis cambios",
+    "noChanges": "Sin cambios locales",
+    "reload": "Recargar registro"
   },
-  "confirm": { "typeToConfirm": "Escribe {{word}} para confirmar" },
+  "confirm": {
+    "typeToConfirm": "Escribe {{word}} para confirmar"
+  },
   "table": {
-    "toolbar": "Herramientas del listado", "search": "Buscar", "searchPlaceholder": "Buscar…", "clearSearch": "Borrar búsqueda", "filters": "Filtros", "all": "Todos",
-    "clearAll": "Limpiar todo", "clearFilters": "Limpiar filtros", "activeFilters": "Filtros activos", "removeFilter": "Quitar filtro {{name}}", "columns": "Columnas",
-    "exportCsv": "Exportar CSV", "selectPage": "Seleccionar la página", "selectRow": "Seleccionar fila", "selected_one": "{{count}} seleccionado", "selected_other": "{{count}} seleccionados",
-    "bulkBar": "Acciones masivas", "sortBy": "Ordenar por {{name}}", "actions": "Acciones", "rowMenu": "Acciones de la fila", "empty": "Aún no hay datos", "noResults": "Ningún resultado con estos filtros",
-    "showing": "Mostrando {{from}} a {{to}} de {{total}}", "pageSize": "Filas por página",
-    "page": { "first": "Primera página", "previous": "Página anterior", "next": "Página siguiente", "last": "Última página" }
+    "toolbar": "Herramientas del listado",
+    "search": "Buscar",
+    "searchPlaceholder": "Buscar…",
+    "clearSearch": "Borrar búsqueda",
+    "filters": "Filtros",
+    "all": "Todos",
+    "clearAll": "Limpiar todo",
+    "clearFilters": "Limpiar filtros",
+    "activeFilters": "Filtros activos",
+    "removeFilter": "Quitar filtro {{name}}",
+    "columns": "Columnas",
+    "exportCsv": "Exportar CSV",
+    "selectPage": "Seleccionar la página",
+    "selectRow": "Seleccionar fila",
+    "selected_one": "{{count}} seleccionado",
+    "selected_other": "{{count}} seleccionados",
+    "bulkBar": "Acciones masivas",
+    "sortBy": "Ordenar por {{name}}",
+    "actions": "Acciones",
+    "rowMenu": "Acciones de la fila",
+    "empty": "Aún no hay datos",
+    "noResults": "Ningún resultado con estos filtros",
+    "showing": "Mostrando {{from}} a {{to}} de {{total}}",
+    "pageSize": "Filas por página",
+    "page": {
+      "first": "Primera página",
+      "previous": "Página anterior",
+      "next": "Página siguiente",
+      "last": "Última página"
+    }
   },
-  "bulk": { "done": "{{ok}} correctos, {{failed}} con error" },
-  "banners": { "serverWake": "Arrancando el servidor, puede tardar hasta un minuto…", "offline": "Sin conexión. Los cambios no se guardarán." },
-  "session": { "title": "¿Sigues ahí?", "expiresIn": "Tu sesión caducará en {{time}}", "continue": "Continuar sesión" },
+  "bulk": {
+    "done": "{{ok}} correctos, {{failed}} con error"
+  },
+  "banners": {
+    "serverWake": "Arrancando el servidor, puede tardar hasta un minuto…",
+    "offline": "Sin conexión. Los cambios no se guardarán."
+  },
+  "session": {
+    "title": "¿Sigues ahí?",
+    "expiresIn": "Tu sesión caducará en {{time}}",
+    "continue": "Continuar sesión"
+  },
   "header": {
-    "company": "Empresa activa", "search": "Buscar o ejecutar…", "shortcuts": "Atajos de teclado", "densityCompact": "Densidad compacta", "densityNormal": "Densidad normal",
-    "lightMode": "Cambiar a tema claro", "darkMode": "Cambiar a tema oscuro", "userMenu": "Menú de {{name}}", "changePassword": "Cambiar contraseña",
+    "company": "Empresa activa",
+    "search": "Buscar o ejecutar…",
+    "shortcuts": "Atajos de teclado",
+    "densityCompact": "Densidad compacta",
+    "densityNormal": "Densidad normal",
+    "lightMode": "Cambiar a tema claro",
+    "darkMode": "Cambiar a tema oscuro",
+    "userMenu": "Menú de {{name}}",
+    "changePassword": "Cambiar contraseña",
     "sharedCompanyNote": "Todas las pestañas comparten la empresa activa"
   },
   "nav": {
-    "skip": "Saltar al contenido", "toggleMenu": "Abrir o cerrar el menú", "main": "Principal", "breadcrumbs": "Migas de pan",
-    "groups": { "home": "Inicio", "purchases": "Compras", "inventory": "Inventario", "masters": "Maestros", "settings": "Configuración" },
-    "dashboard": "Dashboard", "purchaseOrders": "Órdenes de compra", "receipts": "Recepciones", "supplierInvoices": "Facturas de proveedor", "payments": "Pagos",
-    "stock": "Stock", "moves": "Movimientos", "adjustments": "Ajustes de stock", "warehouses": "Almacenes", "customers": "Clientes", "suppliers": "Proveedores", "products": "Productos", "categories": "Categorías",
-    "uoms": "Unidades", "taxes": "Impuestos", "currencies": "Monedas", "paymentTerms": "Condiciones de pago", "company": "Empresa", "users": "Usuarios", "roles": "Roles y permisos",
-    "create": { "customer": "Nuevo cliente", "supplier": "Nuevo proveedor", "product": "Nuevo producto", "user": "Nuevo usuario", "role": "Nuevo rol", "order": "Nueva orden de compra", "supplierInvoice": "Nueva factura de proveedor", "adjustment": "Nuevo ajuste de stock" }
+    "skip": "Saltar al contenido",
+    "toggleMenu": "Abrir o cerrar el menú",
+    "main": "Principal",
+    "breadcrumbs": "Migas de pan",
+    "groups": {
+      "home": "Inicio",
+      "sales": "Ventas",
+      "reports": "Informes",
+      "purchases": "Compras",
+      "inventory": "Inventario",
+      "masters": "Maestros",
+      "settings": "Configuración"
+    },
+    "dashboard": "Dashboard",
+    "quotes": "Presupuestos",
+    "salesOrders": "Pedidos",
+    "deliveries": "Albaranes",
+    "salesInvoices": "Facturas de venta",
+    "receivables": "Cobros",
+    "salesReport": "Informe de ventas",
+    "purchaseOrders": "Órdenes de compra",
+    "receipts": "Recepciones",
+    "supplierInvoices": "Facturas de proveedor",
+    "payments": "Pagos",
+    "stock": "Stock",
+    "moves": "Movimientos",
+    "adjustments": "Ajustes de stock",
+    "warehouses": "Almacenes",
+    "customers": "Clientes",
+    "suppliers": "Proveedores",
+    "products": "Productos",
+    "categories": "Categorías",
+    "uoms": "Unidades",
+    "taxes": "Impuestos",
+    "currencies": "Monedas",
+    "paymentTerms": "Condiciones de pago",
+    "company": "Empresa",
+    "users": "Usuarios",
+    "roles": "Roles y permisos",
+    "create": {
+      "customer": "Nuevo cliente",
+      "supplier": "Nuevo proveedor",
+      "product": "Nuevo producto",
+      "user": "Nuevo usuario",
+      "role": "Nuevo rol",
+      "order": "Nueva orden de compra",
+      "quote": "Nuevo presupuesto",
+      "salesInvoice": "Nueva factura de venta",
+      "supplierInvoice": "Nueva factura de proveedor",
+      "adjustment": "Nuevo ajuste de stock"
+    }
   },
   "palette": {
-    "placeholder": "Buscar pantallas y acciones…", "goTo": "Ir a", "create": "Crear", "search": "Buscar en", "nothingFound": "Sin resultados",
+    "placeholder": "Buscar pantallas y acciones…",
+    "goTo": "Ir a",
+    "create": "Crear",
+    "search": "Buscar en",
+    "nothingFound": "Sin resultados",
     "searchIn": "{{where}}: «{{query}}»"
   },
   "hotkeys": {
-    "title": "Atajos de teclado", "palette": "Paleta de comandos", "help": "Esta ayuda", "search": "Buscar en el listado", "save": "Guardar", "rows": "Cambiar de fila",
-    "open": "Abrir la fila", "select": "Marcar o desmarcar la fila", "pages": "Página anterior o siguiente", "escape": "Cerrar o limpiar la selección", "dates": "Fechas: hoy, siguiente, anterior"
+    "title": "Atajos de teclado",
+    "palette": "Paleta de comandos",
+    "help": "Esta ayuda",
+    "search": "Buscar en el listado",
+    "save": "Guardar",
+    "rows": "Cambiar de fila",
+    "open": "Abrir la fila",
+    "select": "Marcar o desmarcar la fila",
+    "pages": "Página anterior o siguiente",
+    "escape": "Cerrar o limpiar la selección",
+    "dates": "Fechas: hoy, siguiente, anterior"
   },
   "dashboard": {
-    "greeting": "Hola, {{name}}", "kpis": "Indicadores", "placeholder": "Disponible con el módulo de informes", "welcomeTitle": "Bienvenido",
-    "welcomeText": "Aún no tienes indicadores asignados. Usa el menú para acceder a tus pantallas.", "quick": "Accesos rápidos",
+    "greeting": "Hola, {{name}}",
+    "kpis": "Indicadores",
+    "placeholder": "Disponible con el módulo de informes",
+    "welcomeTitle": "Bienvenido",
+    "welcomeText": "Aún no tienes indicadores asignados. Usa el menú para acceder a tus pantallas.",
+    "quick": "Accesos rápidos",
     "kpi": {
-      "salesMonth": "Ventas del mes", "salesMonthDef": "Total facturado en el mes en curso, sin impuestos.",
-      "overdue": "Facturas vencidas", "overdueDef": "Importe pendiente de facturas con vencimiento pasado.",
-      "pendingOrders": "Pedidos pendientes", "pendingOrdersDef": "Pedidos confirmados con entrega pendiente o parcial.",
-      "noStock": "Productos sin stock", "noStockDef": "Productos almacenables con existencias disponibles iguales o inferiores a cero."
-    }
+      "salesMonth": "Ventas del mes",
+      "salesMonthDef": "Total facturado en el mes en curso, sin impuestos.",
+      "overdue": "Facturas vencidas",
+      "overdueDef": "Importe pendiente de facturas con vencimiento pasado.",
+      "pendingOrders": "Pedidos pendientes",
+      "pendingOrdersDef": "Pedidos confirmados con entrega pendiente o parcial.",
+      "noStock": "Productos sin stock",
+      "noStockDef": "Productos almacenables con existencias disponibles iguales o inferiores a cero."
+    },
+    "refresh": "Actualizar",
+    "vsPrevious": "{{sign}} {{percent}} % frente al anterior"
   }
 }

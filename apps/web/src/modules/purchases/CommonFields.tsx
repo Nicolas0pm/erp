@@ -25,10 +25,12 @@ export interface CommonFieldsProps<H extends CommonHeader> {
   /** Campos propios del documento (almacén, fecha esperada, nº de factura del proveedor...). */
   extra?: ReactNode;
   partnerLabel: string;
+  /** Tipo de tercero del selector (por defecto proveedores). */
+  partnerKind?: 'customers' | 'suppliers';
 }
 
 /** Campos comunes de la cabecera de documentos de compra: proveedor, fecha, condición de pago, modo de precios y notas. */
-export function CommonFields<H extends CommonHeader>({ header, onChange, onPricesModeChange, readOnly, errors, extra, partnerLabel }: CommonFieldsProps<H>) {
+export function CommonFields<H extends CommonHeader>({ header, onChange, onPricesModeChange, readOnly, errors, extra, partnerLabel, partnerKind = 'suppliers' }: CommonFieldsProps<H>) {
   const { t } = useTranslation('docs');
   const f = useCompanyFormat();
   const terms = usePaymentTermOptions();
@@ -36,7 +38,7 @@ export function CommonFields<H extends CommonHeader>({ header, onChange, onPrice
     <Stack gap="sm">
       <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
         <PartnerSelect
-          kind="suppliers"
+          kind={partnerKind}
           label={partnerLabel}
           withAsterisk
           value={header.partner_id || null}

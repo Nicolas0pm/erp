@@ -159,7 +159,9 @@ describe.skipIf(!RUN)('API real: núcleo y maestros', () => {
       const sup = (await api.partnersApi('suppliers').list({ page: 1, page_size: 5, filters: { is_active: 'true' } })).items[0];
       expect(sup).toBeTruthy();
       ctx.supplier = sup!.id;
-      const wh = await api.warehousesApi.create({ code: `ZZ${sfx}`, name: `ZZ-TEST Almacén ${sfx}`, allow_negative_stock: false });
+      // Reutiliza el almacén ZZTEST (sin stock negativo) entre ejecuciones; el producto es nuevo en cada una.
+      const existing = (await api.warehousesApi.list(true)).find((w) => w.code === 'ZZTEST' && !w.allow_negative_stock);
+      const wh = existing ?? (await api.warehousesApi.create({ code: 'ZZTEST', name: 'ZZ-TEST Almacén de pruebas', allow_negative_stock: false }));
       ctx.wh = wh.id;
       const uom = (await api.uomsApi.categories()).flatMap((c) => c.uoms).find((u) => u.is_reference)!;
       ctx.uom = uom.id;

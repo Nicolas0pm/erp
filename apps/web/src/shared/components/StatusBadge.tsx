@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 export type StatusCode =
   | 'draft' | 'sent' | 'confirmed' | 'partial' | 'delivered' | 'invoiced' | 'paid' | 'overdue' | 'expired'
   | 'cancelled' | 'closed' | 'active' | 'inactive' | 'locked' | 'system' | 'custom'
-  | 'validated' | 'received' | 'received_partial' | 'posted' | 'pending';
+  | 'accepted' | 'rejected' | 'validated' | 'received' | 'received_partial' | 'posted' | 'pending';
 
 interface Token {
   fg: string;
@@ -41,6 +41,8 @@ export const statusTokens: Record<StatusCode, Token> = {
   locked: st('overdue', IconLock),
   system: st('confirmed', IconLock),
   custom: st('draft', IconCircleDashed),
+  accepted: st('paid', IconCircleCheck),
+  rejected: st('cancelled', IconBan),
   validated: st('confirmed', IconCheck),
   received: st('delivered', IconTruckDelivery),
   received_partial: st('partial', IconHourglassEmpty),
