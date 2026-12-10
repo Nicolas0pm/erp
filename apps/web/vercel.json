@@ -7,7 +7,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://cambiar-por-tu-servicio.onrender.com/api/:path*"
+      "destination": "https://erp-api-hgei.onrender.com/api/:path*"
     },
     {
       "source": "/((?!api/|assets/).*)",
