@@ -5,7 +5,7 @@ services:
     name: erp-api
     runtime: docker
     plan: free                      # 512 MB, se duerme tras 15 min sin trafico
-    region: frankfurt               # no se puede cambiar despues; elige la misma zona que Neon (AWS eu-central-1)
+    region: virginia                # no se puede cambiar despues; misma zona que Neon (AWS us-east-1)
     rootDir: apps/api
     dockerfilePath: ./Dockerfile    # relativo a rootDir
     dockerContext: .                # relativo a rootDir
