@@ -10,7 +10,10 @@ export type GetKardexParams = {
   warehouse_id?: string | null;
   date_from?: string | null;
   date_to?: string | null;
-  /** @minimum 1 */
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
   page?: number;
   /**
    * @minimum 1

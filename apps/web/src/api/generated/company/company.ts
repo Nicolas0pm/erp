@@ -74,7 +74,7 @@ export const getLogo = (
       );
     }
   /**
- * @summary Subir el logo (PNG, JPEG o SVG, max 512 KB)
+ * @summary Subir el logo (PNG o JPEG, max 512 KB)
  */
 export const putLogo = (
     bodyPutLogo: BodyPutLogo,

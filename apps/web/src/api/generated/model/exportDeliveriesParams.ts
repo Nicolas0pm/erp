@@ -15,7 +15,10 @@ export type ExportDeliveriesParams = {
   date_from?: string | null;
   date_to?: string | null;
   uninvoiced_only?: boolean;
-  /** @minimum 1 */
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
   page?: number;
   /**
    * @minimum 1

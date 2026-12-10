@@ -41,6 +41,11 @@ export interface LinesEditorProps {
   caption: string;
   /** Segundo Esc: salir de la rejilla hacia el formulario. */
   onExit?: () => void;
+  /**
+   * Modo restringido (rectificativa en borrador): solo se editan los campos indicados de las líneas existentes;
+   * no se puede añadir, duplicar, mover ni eliminar líneas ni cambiar producto, descripción, unidad, descuento o impuestos.
+   */
+  restricted?: { fields: ('quantity' | 'unit_price')[] };
 }
 
 interface RowProps {
@@ -51,6 +56,7 @@ interface RowProps {
   taxOptions: TaxRef[];
   uomOptions: UomOpt[];
   decimals: number;
+  restricted?: { fields: ('quantity' | 'unit_price')[] };
   errors: Record<string, string>;
   patch: (i: number, p: Partial<EditorLine>) => void;
   pick: (i: number, hit: ProductHit) => void;
@@ -59,7 +65,7 @@ interface RowProps {
   move: (i: number, dir: -1 | 1) => void;
 }
 
-const LineRow = memo(function LineRow({ line, index: i, isLast, service, taxOptions, uomOptions, decimals, errors, patch, pick, duplicate, remove, move }: RowProps) {
+const LineRow = memo(function LineRow({ line, index: i, isLast, service, taxOptions, uomOptions, decimals, restricted, errors, patch, pick, duplicate, remove, move }: RowProps) {
   const { t } = useTranslation('docs');
   const err = (f: string) => errors[`lines.${i}.${f}`];
   const hasErr = Object.keys(errors).some((k) => k.startsWith(`lines.${i}.`));
@@ -75,27 +81,27 @@ const LineRow = memo(function LineRow({ line, index: i, isLast, service, taxOpti
         </Group>
       </Table.Td>
       <Table.Td {...cell(C.product)} miw={200}>
-        <ProductCombobox service={service} value={line.product_label} onPick={(h) => pick(i, h)} invalid={!!err('product_id')} ariaLabel={t('lines.productN', { n: i + 1 })} placeholder={t('lines.freeLine')} />
+        <ProductCombobox service={service} value={line.product_label} onPick={(h) => pick(i, h)} invalid={!!err('product_id')} ariaLabel={t('lines.productN', { n: i + 1 })} placeholder={t('lines.freeLine')} disabled={!!restricted} />
       </Table.Td>
       <Table.Td {...cell(C.description)} miw={180}>
-        <TextInput size="xs" aria-label={t('lines.descriptionN', { n: i + 1 })} value={line.description} error={!!err('description')} aria-invalid={!!err('description') || undefined} onChange={(e) => patch(i, { description: e.currentTarget.value })} />
+        <TextInput size="xs" readOnly={!!restricted} aria-label={t('lines.descriptionN', { n: i + 1 })} value={line.description} error={!!err('description')} aria-invalid={!!err('description') || undefined} onChange={(e) => patch(i, { description: e.currentTarget.value })} />
       </Table.Td>
       <Table.Td {...cell(C.qty)} w={110}>
-        <DecimalInput size="xs" aria-label={t('lines.quantityN', { n: i + 1 })} value={line.quantity} onValueChange={(v) => patch(i, { quantity: v })} decimals={4} minDecimals={2} min="0" minExclusive error={err('quantity') ? true : undefined} />
+        <DecimalInput size="xs" aria-label={t('lines.quantityN', { n: i + 1 })} value={line.quantity} onValueChange={(v) => patch(i, { quantity: v })} decimals={4} minDecimals={2} min="0" minExclusive readOnly={!!restricted && !restricted.fields.includes('quantity')} error={err('quantity') ? true : undefined} />
       </Table.Td>
       <Table.Td {...cell(C.uom)} w={100}>
-        <Select size="xs" aria-label={t('lines.uomN', { n: i + 1 })} data={uoms.map((u) => ({ value: u.id, label: u.code }))} value={line.uom_id || null} onChange={(v) => patch(i, { uom_id: v ?? '' })} allowDeselect={false} error={!!err('uom_id')} comboboxProps={{ withinPortal: true }} />
+        <Select size="xs" aria-label={t('lines.uomN', { n: i + 1 })} data={uoms.map((u) => ({ value: u.id, label: u.code }))} value={line.uom_id || null} onChange={(v) => patch(i, { uom_id: v ?? '' })} allowDeselect={false} readOnly={!!restricted} error={!!err('uom_id')} comboboxProps={{ withinPortal: true }} />
       </Table.Td>
       <Table.Td {...cell(C.price)} w={120}>
-        <DecimalInput size="xs" aria-label={t('lines.priceN', { n: i + 1 })} value={line.unit_price} onValueChange={(v) => patch(i, { unit_price: v })} decimals={6} minDecimals={2} min="0" error={err('unit_price') ? true : undefined} />
+        <DecimalInput size="xs" aria-label={t('lines.priceN', { n: i + 1 })} value={line.unit_price} onValueChange={(v) => patch(i, { unit_price: v })} decimals={6} minDecimals={2} min="0" readOnly={!!restricted && !restricted.fields.includes('unit_price')} error={err('unit_price') ? true : undefined} />
       </Table.Td>
       <Table.Td {...cell(C.discount)} w={90}>
-        <PercentInput size="xs" aria-label={t('lines.discountN', { n: i + 1 })} value={line.discount_percent} onValueChange={(v) => patch(i, { discount_percent: v })} error={err('discount_percent') ? true : undefined} />
+        <PercentInput size="xs" aria-label={t('lines.discountN', { n: i + 1 })} value={line.discount_percent} onValueChange={(v) => patch(i, { discount_percent: v })} readOnly={!!restricted} error={err('discount_percent') ? true : undefined} />
       </Table.Td>
       <Table.Td {...cell(C.taxes)} w={150}>
         <Popover position="bottom-start" withinPortal shadow="md" trapFocus>
           <Popover.Target>
-            <Button size="compact-xs" variant="default" fullWidth aria-label={t('lines.taxesN', { n: i + 1 })} styles={{ label: { overflow: 'hidden', textOverflow: 'ellipsis' } }}>
+            <Button size="compact-xs" variant="default" fullWidth disabled={!!restricted} aria-label={t('lines.taxesN', { n: i + 1 })} styles={{ label: { overflow: 'hidden', textOverflow: 'ellipsis' } }}>
               {line.taxes.length > 0 ? line.taxes.map((x) => x.name).join(', ') : t('lines.noTaxes')}
             </Button>
           </Popover.Target>
@@ -114,12 +120,12 @@ const LineRow = memo(function LineRow({ line, index: i, isLast, service, taxOpti
       </Table.Td>
       <Table.Td role="gridcell" ta="right" className="erp-num" miw={100}>{formatAmt(lineAmount(line, decimals))}</Table.Td>
       <Table.Td role="gridcell" w={120}>
-        <Group gap={2} wrap="nowrap">
+        {!restricted && <Group gap={2} wrap="nowrap">
           <Tooltip label={t('lines.moveUp')}><ActionIcon variant="subtle" size="md" aria-label={t('lines.moveUpN', { n: i + 1 })} disabled={i === 0} onClick={() => move(i, -1)}><IconArrowUp size={14} aria-hidden /></ActionIcon></Tooltip>
           <Tooltip label={t('lines.moveDown')}><ActionIcon variant="subtle" size="md" aria-label={t('lines.moveDownN', { n: i + 1 })} disabled={isLast} onClick={() => move(i, 1)}><IconArrowDown size={14} aria-hidden /></ActionIcon></Tooltip>
           <Tooltip label={t('lines.duplicate')}><ActionIcon variant="subtle" size="md" aria-label={t('lines.duplicateN', { n: i + 1 })} onClick={() => duplicate(i)}><IconCopy size={14} aria-hidden /></ActionIcon></Tooltip>
           <Tooltip label={t('lines.remove')}><ActionIcon variant="subtle" color="red" size="md" aria-label={t('lines.removeN', { n: i + 1 })} onClick={() => remove(i)}><IconTrash size={14} aria-hidden /></ActionIcon></Tooltip>
-        </Group>
+        </Group>}
       </Table.Td>
     </Table.Tr>
   );
@@ -144,7 +150,7 @@ async function lineFromHit(service: LineProductService, hit: ProductHit, base?: 
  */
 export function LinesEditor({
   lines, onChange, productService, taxOptions, uomOptions, pricesIncludeTax, currency, decimals = 2, readOnly = false,
-  priceLabel, trackingColumns = [], errors = {}, caption, onExit,
+  priceLabel, trackingColumns = [], errors = {}, caption, onExit, restricted,
 }: LinesEditorProps) {
   const { t } = useTranslation('docs');
   const gridRef = useRef<HTMLDivElement>(null);
@@ -278,6 +284,17 @@ export function LinesEditor({
     const c = Number(cs);
     const n = linesRef.current.length;
     const key = e.key.toLowerCase();
+    if (restricted) {
+      // Solo navegación entre celdas editables: Enter baja y flechas cambian de fila.
+      if (!mod && !e.altKey && e.key === 'Enter' && !(target instanceof HTMLButtonElement)) {
+        e.preventDefault();
+        focusCell(r + 1, c);
+      } else if (!mod && !e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && target instanceof HTMLInputElement) {
+        e.preventDefault();
+        focusCell(e.key === 'ArrowDown' ? r + 1 : r - 1, c);
+      }
+      return;
+    }
     if (mod && e.key === 'Enter') {
       e.preventDefault();
       addBlank(r);
@@ -352,7 +369,7 @@ export function LinesEditor({
             {!readOnly && lines.map((l, i) => (
               <LineRow
                 key={l.key} line={l} index={i} isLast={i === lines.length - 1} service={productService} taxOptions={taxOptions} uomOptions={uomOptions}
-                decimals={decimals} errors={errors} patch={patch} pick={pick} duplicate={duplicate} remove={remove} move={move}
+                decimals={decimals} restricted={restricted} errors={errors} patch={patch} pick={pick} duplicate={duplicate} remove={remove} move={move}
               />
             ))}
             {readOnly && lines.map((l, i) => (
@@ -369,7 +386,7 @@ export function LinesEditor({
                 {trackingColumns.map((tc) => <Table.Td key={tc.key} role="gridcell" ta="right" className="erp-num">{fmt(l.tracking?.[tc.key])}</Table.Td>)}
               </Table.Tr>
             ))}
-            {!readOnly && (
+            {!readOnly && !restricted && (
               <Table.Tr role="row" data-add-row>
                 <Table.Td role="gridcell" c="dimmed">{lines.length + 1}</Table.Td>
                 <Table.Td role="gridcell" colSpan={totalColSpan - 1}>

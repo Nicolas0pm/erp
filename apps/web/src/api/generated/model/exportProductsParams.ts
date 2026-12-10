@@ -11,7 +11,10 @@ export type ExportProductsParams = {
   type?: ExportProductsType;
   category_id?: string | null;
   is_active?: boolean | null;
-  /** @minimum 1 */
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
   page?: number;
   /**
    * @minimum 1

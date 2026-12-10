@@ -5,6 +5,7 @@
  * Crean y desactivan datos con prefijo "ZZ-TEST"; no borran nada existente.
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import type { InvoicePatch } from './generated/model';
 
 const RUN = process.env.API_INTEGRATION === '1';
 const API = process.env.API_URL ?? 'http://localhost:8000/api/v1';
@@ -388,7 +389,7 @@ describe.skipIf(!RUN)('API real: núcleo y maestros', () => {
       ctx.quote = q.id;
       ctx.quoteVersion = String(acc.version);
       await pdf(`/sales/quotes/${q.id}/pdf`);
-      const list = await sales.quotesApi.list({ page: 1, page_size: 5, sort: '-date', filters: { status: 'accepted' } });
+      const list = await sales.quotesApi.list({ page: 1, page_size: 5, q: q.number!, filters: { status: 'accepted' } });
       expect(list.items.some((i) => i.id === q.id)).toBe(true);
     });
 
@@ -497,6 +498,35 @@ describe.skipIf(!RUN)('API real: núcleo y maestros', () => {
       await docs.paymentsApi.cancel(p.id, p.version, 'ZZ-TEST anulación cobro');
       const inv = await sales.salesInvoicesApi.get(ctx.invoice!);
       expect(D(inv.amount_paid)).toBe(0);
+    });
+
+    it('rectificativa en borrador: solo cantidad y precio de líneas existentes, sin superar la original', async () => {
+      const cn = await sales.salesInvoicesApi.creditNote(ctx.invoice!, { reason: 'ZZ-TEST segunda', mode: 'partial', lines: [{ invoice_line_id: ctx.iline!, quantity: '1' }] });
+      const l = cn.lines[0]!;
+      const line = (over: Record<string, unknown>) => ({ id: l.id, product_id: l.product_id, description: l.description, quantity: l.quantity, uom_id: l.uom_id, unit_price: l.unit_price, discount_percent: l.discount_percent, tax_ids: l.tax_ids, sequence: 1, ...over });
+      const ok = await sales.salesInvoicesApi.update(cn.id, { version: cn.version, lines: [line({ quantity: '0.5' })] });
+      expect(D(ok.lines[0]!.quantity)).toBe(0.5);
+      // El servidor debe rechazar el exceso al guardar (422) o, como mínimo, al confirmar; en ambos casos hay que poder volver a un borrador válido.
+      const rejectedSomewhere = async (patch: Omit<InvoicePatch, 'version'>): Promise<string> => {
+        const cur = await sales.salesInvoicesApi.get(cn.id);
+        const r = await sales.salesInvoicesApi.update(cn.id, { ...patch, version: cur.version }).then((x) => x, (e: unknown) => e);
+        if (r instanceof Error) return `update:${(r as unknown as { status: number }).status}`;
+        const c = await sales.salesInvoicesApi.confirm(cn.id, (r as unknown as { version: number }).version).then(() => 'confirmed', (e: unknown) => `confirm:${(e as { status: number }).status}`);
+        const back = await sales.salesInvoicesApi.get(cn.id);
+        if (back.status === 'draft') await sales.salesInvoicesApi.update(cn.id, { version: back.version, lines: [line({ quantity: '0.5' })] }).catch(() => undefined);
+        return c;
+      };
+      expect(await rejectedSomewhere({ lines: [line({ quantity: '50' })] })).toMatch(/^(update|confirm):422$/);
+      expect(await rejectedSomewhere({ lines: [line({ unit_price: '999' })] })).toMatch(/^(update|confirm):422$/);
+      expect(await rejectedSomewhere({ lines: [line({}), { product_id: ctx.product!, description: 'nueva', quantity: '1', uom_id: ctx.uom!, unit_price: '1', discount_percent: '0', tax_ids: [], sequence: 2 }] })).toMatch(/^(update|confirm):422$/);
+      expect(await rejectedSomewhere({ prices_include_tax: !ok.prices_include_tax })).toMatch(/^(update|confirm):422$/);
+      await sales.salesInvoicesApi.remove(cn.id);
+    });
+
+    it('paginación: page > 100000 da 422 y la ficha de producto trae standard_cost como texto', async () => {
+      await expect(api.productsApi.list({ page: 100001, page_size: 25, filters: {} })).rejects.toMatchObject({ status: 422 });
+      const p = await api.productsApi.get(ctx.product!);
+      expect(typeof p.standard_cost).toBe('string');
     });
 
     it('dashboard, informe de ventas, antigüedad de cobros y resumen de cliente devuelven datos', async () => {

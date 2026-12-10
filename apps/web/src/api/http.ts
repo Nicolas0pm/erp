@@ -22,6 +22,8 @@ export interface ProblemDetails {
   detail?: string;
   request_id?: string;
   errors?: ProblemFieldError[];
+  /** Códigos extra del error (p. ej. permisos que faltan en CANNOT_GRANT). */
+  codes?: string[];
 }
 
 export class ApiError extends Error {
@@ -30,6 +32,7 @@ export class ApiError extends Error {
   readonly detail: string | undefined;
   readonly requestId: string | undefined;
   readonly errors: ProblemFieldError[];
+  readonly codes: string[];
   readonly retryAfter: number | undefined;
 
   constructor(status: number, problem: ProblemDetails, retryAfter?: number) {
@@ -40,6 +43,7 @@ export class ApiError extends Error {
     this.detail = problem.detail;
     this.requestId = problem.request_id;
     this.errors = problem.errors ?? [];
+    this.codes = problem.codes ?? [];
     this.retryAfter = retryAfter;
   }
 }

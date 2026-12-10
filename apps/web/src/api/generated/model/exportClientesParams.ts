@@ -9,7 +9,10 @@
 export type ExportClientesParams = {
   is_active?: boolean | null;
   salesperson_id?: string | null;
-  /** @minimum 1 */
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
   page?: number;
   /**
    * @minimum 1

@@ -48,7 +48,7 @@ export function usePurchaseProductService(taxRefs: Map<string, TaxRef>, uomOpts:
           description: p.name,
           uom_id: uom,
           uom_category_id: uomOpts.find((u) => u.id === uom)?.category_id ?? null,
-          unit_price: p.standard_cost,
+          unit_price: p.standard_cost ?? '0',
           taxes: p.purchase_tax_ids.map((id) => taxRefs.get(id)).filter((t): t is TaxRef => !!t),
         };
       },

@@ -5,7 +5,8 @@ import { isApiError } from '@/api/http';
 export function errorMessage(t: TFunction, e: unknown): string {
   if (isApiError(e)) {
     if (e.code === 'NETWORK_ERROR') return t('errors.network');
-    return t(`errors.codes.${e.code}`, { defaultValue: e.detail ?? t('errors.generic'), ...paramsOf(e) });
+    const base = t(`errors.codes.${e.code}`, { defaultValue: e.detail ?? t('errors.generic'), ...paramsOf(e) });
+    return e.codes.length > 0 ? `${base}: ${e.codes.join(', ')}` : base;
   }
   return t('errors.generic');
 }

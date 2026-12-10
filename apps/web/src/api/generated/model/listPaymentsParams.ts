@@ -17,7 +17,10 @@ export type ListPaymentsParams = {
   date_to?: string | null;
   amount_from?: number | string | null;
   amount_to?: number | string | null;
-  /** @minimum 1 */
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
   page?: number;
   /**
    * @minimum 1

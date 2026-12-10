@@ -114,7 +114,7 @@
       "BASE_CURRENCY": "La moneda base no se puede deshabilitar",
       "PERCENT_SUM_NOT_100": "Los porcentajes deben sumar 100",
       "WAREHOUSE_HAS_STOCK": "El almacén tiene stock: no se puede desactivar",
-      "PAYLOAD_TOO_LARGE": "El archivo es demasiado grande",
+      "PAYLOAD_TOO_LARGE": "El archivo o la petición es demasiado grande",
       "UNSUPPORTED_FILE_TYPE": "Tipo de archivo no admitido",
       "VALIDATION_ERROR": "Hay datos no válidos en el formulario",
       "TOO_MANY_ATTEMPTS": "Demasiados intentos. Espera un momento.",
@@ -126,13 +126,21 @@
       "ALREADY_CONVERTED": "El presupuesto ya se convirtió en pedido",
       "DATE_BEFORE_LAST_INVOICE": "La fecha es anterior a la última factura emitida de la serie",
       "FISCAL_YEAR_CLOSED": "El ejercicio fiscal de esa fecha está cerrado",
-      "CREDIT_EXCEEDS_INVOICED": "No se puede abonar más de lo facturado",
+      "CREDIT_EXCEEDS_INVOICED": "No se puede abonar más de lo facturado (cantidad, precio o importe)",
       "SERVICE_LINE_NOT_DELIVERABLE": "Los servicios no se entregan",
       "MIXED_CUSTOMERS": "Los documentos son de clientes distintos",
       "PARTNER_INACTIVE": "El tercero está inactivo",
       "PRODUCT_INACTIVE": "El producto está inactivo",
       "UOM_CATEGORY_MISMATCH": "La unidad no es de la categoría del producto",
-      "CREDIT_LIMIT_EXCEEDED": "Se supera el límite de crédito del cliente"
+      "CREDIT_LIMIT_EXCEEDED": "Se supera el límite de crédito del cliente",
+      "USER_IN_OTHER_COMPANY": "El usuario pertenece a otra empresa y no puedes gestionarlo",
+      "TARGET_MORE_PRIVILEGED": "No puedes modificar a un usuario con más privilegios que tú",
+      "CANNOT_GRANT": "No puedes conceder ni retirar permisos que tú no tienes",
+      "CANNOT_EDIT_OWN_ROLES": "No puedes editar tus propios roles",
+      "CONCURRENT_MODIFICATION": "Otra operación simultánea ha afectado a los mismos datos. Reintenta",
+      "CREDIT_TERMS_CHANGED": "No se pueden cambiar las condiciones de la rectificativa respecto a la factura original",
+      "CREDIT_LINE_WITHOUT_ORIGIN": "Una línea de rectificativa debe corresponder a una línea de la factura original",
+      "CREDIT_DATE_BEFORE_ORIGINAL": "La fecha de la rectificativa no puede ser anterior a la de la factura original"
     }
   },
   "validation": {

@@ -219,7 +219,9 @@
     "toCredit": "A abonar",
     "qtyOf": "Cantidad a abonar de {{name}}",
     "exceeds": "Supera lo facturado",
-    "create": "Crear rectificativa"
+    "create": "Crear rectificativa",
+    "priceExceeds": "El precio supera el de la factura original",
+    "draftRestrictions": "En una rectificativa en borrador solo puedes reducir la cantidad y el precio de las líneas existentes."
   },
   "customer": {
     "balance": "Saldo pendiente",

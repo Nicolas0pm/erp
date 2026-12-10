@@ -16,7 +16,10 @@ export type ExportOrdersParams = {
   expected_to?: string | null;
   total_from?: number | string | null;
   total_to?: number | string | null;
-  /** @minimum 1 */
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
   page?: number;
   /**
    * @minimum 1

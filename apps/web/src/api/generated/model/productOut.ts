@@ -26,8 +26,7 @@ export interface ProductOut {
   sale_price: string;
   sale_tax_ids: string[];
   sku: string;
-  /** @pattern ^-?\d+(\.\d+)?$ */
-  standard_cost: string;
+  standard_cost: string | null;
   stock_summary?: StockSummary | null;
   type: string;
   uom_id: string;

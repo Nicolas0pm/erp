@@ -78,7 +78,7 @@ function InvoiceEditor({ doc, onReload }: { doc: SalesInvoiceOut | null; onReloa
     if (settings.data) setHeader((h) => ({ ...h, prices_include_tax: settings.data.default_prices_include_tax, payment_term_id: h.payment_term_id || settings.data.default_payment_term_id || '' }));
   }
 
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [serverErrors, setErrors] = useState<Record<string, string>>({});
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
@@ -89,6 +89,24 @@ function InvoiceEditor({ doc, onReload }: { doc: SalesInvoiceOut | null; onReloa
   const { busy, error, run } = useDocumentActions([['sales-invoices'], ['sales-invoice', doc?.id], ['sales-orders'], ['sales-order'], ['related']]);
   const totals = useMemo(() => computeTotals(lines, { pricesIncludeTax: header.prices_include_tax }), [lines, header.prices_include_tax]);
   const onPricesModeChange = usePricesModeChange(lines, header.prices_include_tax);
+
+  // Rectificativa en borrador: solo cantidad y precio de las líneas existentes, sin superar los de la factura original.
+  const creditDraft = isCredit && doc?.status === 'draft';
+  const original = useQuery({ queryKey: ['sales-invoice', doc?.rectified_invoice?.id], queryFn: () => salesInvoicesApi.get(doc!.rectified_invoice!.id), enabled: creditDraft && !!doc?.rectified_invoice });
+  const limitErrors = useMemo(() => {
+    const out: Record<string, string> = {};
+    if (!creditDraft || !original.data) return out;
+    lines.forEach((l, i) => {
+      const src = (doc?.lines ?? []).find((x) => x.id === l.id)?.rectified_line_id;
+      const o = original.data.lines.find((x) => x.id === src);
+      if (!o) return;
+      if (compareDecimal(l.quantity || '0', o.quantity) > 0) out[`lines.${i}.quantity`] = t('creditNote.exceeds');
+      if (compareDecimal(l.unit_price || '0', o.unit_price) > 0) out[`lines.${i}.unit_price`] = t('creditNote.priceExceeds');
+    });
+    return out;
+  }, [creditDraft, original.data, lines, doc, t]);
+  const errors = useMemo(() => ({ ...serverErrors, ...limitErrors }), [serverErrors, limitErrors]);
+  const hasLimitErrors = Object.keys(limitErrors).length > 0;
   const code = (c: string, params?: Record<string, unknown>) => tc(`errors.codes.${c}`, { defaultValue: tc('errors.invalidField'), ...(params ?? {}) });
 
   const save = async (): Promise<SalesInvoiceOut | null> => {
@@ -141,7 +159,7 @@ function InvoiceEditor({ doc, onReload }: { doc: SalesInvoiceOut | null; onReloa
   const residualPositive = !!doc && compareDecimal(doc.amount_residual, '0') > 0;
   const confirmAct: DocAction = {
     key: 'confirm', label: t('invoices.actions.confirm'), loading: busy === 'confirm', hidden: !doc || doc.status !== 'draft' || !can('sales.invoice.approve'),
-    disabled: noLines || !header.partner_id, disabledReason: noLines ? t('doc.noLines') : t('quotes.missing'), onClick: () => void confirmInvoice(),
+    disabled: noLines || !header.partner_id || hasLimitErrors, disabledReason: hasLimitErrors ? t('creditNote.exceeds') : noLines ? t('doc.noLines') : t('quotes.missing'), onClick: () => void confirmInvoice(),
   };
   const payAct: DocAction = {
     key: 'pay', label: t('invoices.actions.collect'), icon: <IconCash size={16} aria-hidden />, hidden: !doc || doc.status !== 'confirmed' || isCredit || !residualPositive || !can(['treasury.payment.create', 'treasury.payment.create_inbound']),
@@ -172,7 +190,7 @@ function InvoiceEditor({ doc, onReload }: { doc: SalesInvoiceOut | null; onReloa
           doc && doc.status === 'confirmed' ? <span key="r">{t('invoices.residual')} <Money value={doc.amount_residual} /></span> : '',
         ].filter((x) => x !== '')}
         primary={doc?.status === 'confirmed' ? payAct : confirmAct}
-        buttons={[{ key: 'save', label: tc('actions.save'), icon: <IconDeviceFloppy size={16} aria-hidden />, loading: saving, hidden: !editable, disabled: !dirty && !isNew, onClick: () => void save() }]}
+        buttons={[{ key: 'save', label: tc('actions.save'), icon: <IconDeviceFloppy size={16} aria-hidden />, loading: saving, hidden: !editable, disabled: (!dirty && !isNew) || hasLimitErrors, onClick: () => void save() }]}
         menu={doc ? [
           { key: 'credit', label: t('invoices.actions.creditNote'), icon: <IconReceiptRefund size={16} aria-hidden />, hidden: doc.status !== 'confirmed' || isCredit || !can('sales.invoice.create'), onClick: () => setCreditOpen(true) },
           { key: 'pdf', label: doc.status === 'draft' ? t('invoices.pdfDraft') : t('doc.pdf'), icon: <IconFileTypePdf size={16} aria-hidden />, onClick: () => window.open(salesInvoicesApi.pdfUrl(doc.id), '_blank', 'noopener') },
@@ -200,12 +218,15 @@ function InvoiceEditor({ doc, onReload }: { doc: SalesInvoiceOut | null; onReloa
           errors={errors}
           partnerLabel={t('list.customer')}
           partnerKind="customers"
+          locked={creditDraft ? ['partner', 'paymentTerm', 'prices'] : []}
           extra={editable ? <DateField label={t('invoices.dueOverride')} value={header.due_date_override || null} onChange={(v) => setHeader((h) => ({ ...h, due_date_override: v ?? '' }))} format={f.dateFormat} error={errors.due_date_override} /> : undefined}
         />
         <LinesEditor
           caption={t('lines.caption')} lines={lines} onChange={setLines} productService={service} taxOptions={taxRefs} uomOptions={uomOpts}
           pricesIncludeTax={header.prices_include_tax} currency={f.currency} readOnly={!editable} errors={errors}
+          restricted={creditDraft ? { fields: ['quantity', 'unit_price'] } : undefined}
         />
+        {creditDraft && <Alert color="blue" role="status">{t('creditNote.draftRestrictions')}</Alert>}
         <TotalsPanel totals={shownTotals} currency={f.currency} pricesIncludeTax={header.prices_include_tax} preview={editable} />
         {doc?.status === 'draft' && seriesOptions.length > 1 && (
           <Select label={t('invoices.series')} description={t('invoices.seriesHint')} data={seriesOptions} value={seriesId || null} onChange={(v) => setSeriesId(v ?? '')} clearable maw={260} />

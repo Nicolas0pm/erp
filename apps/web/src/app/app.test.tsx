@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ApiError } from '@/api/http';
 import { authApi } from '@/api/endpoints';
@@ -21,14 +21,15 @@ describe('LoginPage', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Correo o contraseña incorrectos');
   });
 
-  it('cuenta bloqueada: muestra los minutos de Retry-After y deshabilita el botón', async () => {
-    vi.spyOn(authApi, 'login').mockRejectedValue(new ApiError(429, { code: 'ACCOUNT_LOCKED' }, 840));
+  it('cuenta bloqueada: el servidor responde 401 genérico y se muestra el mismo mensaje sin cuenta atrás', async () => {
+    vi.spyOn(authApi, 'login').mockRejectedValue(new ApiError(401, { code: 'INVALID_CREDENTIALS' }));
     renderApp(<LoginPage />);
     await userEvent.type(screen.getByLabelText(/Correo electrónico/), 'a@b.es');
     await userEvent.type(screen.getByLabelText(/Contraseña/), 'x');
     await userEvent.click(screen.getByRole('button', { name: 'Entrar' }));
-    expect(await screen.findByText(/Vuelve a intentarlo en 14 min/)).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: /Reintentar en/ })).toBeDisabled());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Correo o contraseña incorrectos');
+    expect(screen.getByRole('button', { name: 'Entrar' })).toBeEnabled();
+    expect(screen.queryByText(/Reintentar en/)).not.toBeInTheDocument();
   });
 
   it('valida el formulario antes de llamar a la API', async () => {

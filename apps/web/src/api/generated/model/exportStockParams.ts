@@ -12,7 +12,10 @@ export type ExportStockParams = {
   category_id?: string | null;
   only_with_stock?: boolean;
   only_negative?: boolean;
-  /** @minimum 1 */
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
   page?: number;
   /**
    * @minimum 1

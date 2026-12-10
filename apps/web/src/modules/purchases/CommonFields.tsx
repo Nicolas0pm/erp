@@ -27,10 +27,12 @@ export interface CommonFieldsProps<H extends CommonHeader> {
   partnerLabel: string;
   /** Tipo de tercero del selector (por defecto proveedores). */
   partnerKind?: 'customers' | 'suppliers';
+  /** Campos bloqueados aunque el documento sea editable (rectificativa: tercero, condición de pago y modo de precios). */
+  locked?: ('partner' | 'paymentTerm' | 'prices')[];
 }
 
 /** Campos comunes de la cabecera de documentos de compra: proveedor, fecha, condición de pago, modo de precios y notas. */
-export function CommonFields<H extends CommonHeader>({ header, onChange, onPricesModeChange, readOnly, errors, extra, partnerLabel, partnerKind = 'suppliers' }: CommonFieldsProps<H>) {
+export function CommonFields<H extends CommonHeader>({ header, onChange, onPricesModeChange, readOnly, errors, extra, partnerLabel, partnerKind = 'suppliers', locked = [] }: CommonFieldsProps<H>) {
   const { t } = useTranslation('docs');
   const f = useCompanyFormat();
   const terms = usePaymentTermOptions();
@@ -43,7 +45,7 @@ export function CommonFields<H extends CommonHeader>({ header, onChange, onPrice
           withAsterisk
           value={header.partner_id || null}
           selectedLabel={header.partner_label}
-          readOnly={readOnly}
+          readOnly={readOnly || locked.includes('partner')}
           error={errors.partner_id}
           onChange={(v, o) => onChange({ partner_id: v ?? '', partner_label: o?.label ?? '' } as Partial<H>)}
         />
@@ -55,7 +57,7 @@ export function CommonFields<H extends CommonHeader>({ header, onChange, onPrice
           value={header.payment_term_id || null}
           onChange={(v) => onChange({ payment_term_id: v ?? '' } as Partial<H>)}
           clearable
-          readOnly={readOnly}
+          readOnly={readOnly || locked.includes('paymentTerm')}
           error={errors.payment_term_id}
         />
         <Input.Wrapper label={t('fields.prices')}>
@@ -64,7 +66,7 @@ export function CommonFields<H extends CommonHeader>({ header, onChange, onPrice
               size="sm"
               aria-label={t('fields.prices')}
               value={header.prices_include_tax ? 'incl' : 'excl'}
-              disabled={readOnly}
+              disabled={readOnly || locked.includes('prices')}
               data={[{ value: 'excl', label: t('fields.pricesExcl') }, { value: 'incl', label: t('fields.pricesIncl') }]}
               onChange={(v) => {
                 const incl = v === 'incl';

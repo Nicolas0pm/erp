@@ -22,7 +22,7 @@ import { blankToNull, optionalText, requiredText } from '@/shared/lib/forms';
 import { useCurrencyOptions, usePaymentTermOptions, useWarehouseOptions } from '../masterdata/lookups';
 
 const MAX_LOGO = 512 * 1024;
-const LOGO_TYPES = ['image/png', 'image/jpeg', 'image/svg+xml'];
+const LOGO_TYPES = ['image/png', 'image/jpeg'];
 
 // ---------- Empresa ----------
 const companySchema = z.object({

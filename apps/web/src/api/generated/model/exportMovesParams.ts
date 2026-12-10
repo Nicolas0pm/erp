@@ -14,7 +14,10 @@ export type ExportMovesParams = {
   date_from?: string | null;
   date_to?: string | null;
   source_type?: string | null;
-  /** @minimum 1 */
+  /**
+   * @minimum 1
+   * @maximum 100000
+   */
   page?: number;
   /**
    * @minimum 1

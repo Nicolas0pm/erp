@@ -28,22 +28,12 @@ export function LoginPage() {
   const next = safeNext(sp.get('next'));
   const expired = sp.get('expired') === '1' || wasSessionExpired();
   const [alert, setAlert] = useState<{ color: 'red' | 'yellow'; text: string } | null>(null);
-  const [lockedSeconds, setLockedSeconds] = useState(0);
 
   const { control, handleSubmit, setFocus, formState: { isSubmitting } } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: { email: '', password: '' },
   });
   useEffect(() => setFocus('email'), [setFocus]);
-  useEffect(() => {
-    if (lockedSeconds <= 0) return;
-    const id = window.setTimeout(() => setLockedSeconds((s) => s - 1), 1000);
-    return () => window.clearTimeout(id);
-  }, [lockedSeconds]);
-
-  const remainingSec = lockedSeconds;
-  const locked = remainingSec > 0;
-
   if (me.data) return <Navigate to={next} replace />;
 
   const onSubmit = handleSubmit(async (v) => {
@@ -55,11 +45,8 @@ export function LoginPage() {
       void navigate(next, { replace: true });
     } catch (e) {
       if (!isApiError(e)) throw e;
-      if (e.code === 'ACCOUNT_LOCKED') {
-        const secs = e.retryAfter ?? 900;
-        setLockedSeconds(secs);
-        setAlert({ color: 'yellow', text: t('login.locked', { minutes: Math.ceil(secs / 60) }) });
-      } else if (e.code === 'TOO_MANY_ATTEMPTS') setAlert({ color: 'yellow', text: t('login.tooMany') });
+      // Cuenta bloqueada = 401 INVALID_CREDENTIALS (mismo mensaje genérico, sin cuenta atrás).
+      if (e.code === 'TOO_MANY_ATTEMPTS' || e.status === 429) setAlert({ color: 'yellow', text: t('login.tooMany') });
       else if (e.code === 'INVALID_CREDENTIALS' || e.status === 401) setAlert({ color: 'red', text: t('login.invalid') });
       else setAlert({ color: 'red', text: e.code === 'NETWORK_ERROR' ? tc('errors.network') : tc('errors.generic') });
     }
@@ -77,9 +64,7 @@ export function LoginPage() {
           <Controller name="password" control={control} render={({ field, fieldState }) => (
             <PasswordInput {...field} label={t('login.password')} autoComplete="current-password" withAsterisk error={fieldState.error?.message ? tc(fieldState.error.message) : undefined} />
           )} />
-          <Button type="submit" loading={isSubmitting} disabled={locked} fullWidth>
-            {locked ? t('login.retryIn', { seconds: remainingSec }) : t('login.submit')}
-          </Button>
+          <Button type="submit" loading={isSubmitting} fullWidth>{t('login.submit')}</Button>
           <Anchor component={Link} to="/forgot-password" size="sm">{t('login.forgot')}</Anchor>
         </Stack>
       </form>
