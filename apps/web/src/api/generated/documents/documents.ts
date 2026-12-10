@@ -17,7 +17,7 @@ import { orvalMutator } from '../../http';
  * @summary Documentos relacionados
  */
 export const related = (
-    docType: 'purchase_order' | 'purchase_receipt' | 'supplier_invoice' | 'inventory_adjustment' | 'payment',
+    docType: 'purchase_order' | 'purchase_receipt' | 'supplier_invoice' | 'inventory_adjustment' | 'payment' | 'sales_quote' | 'sales_order' | 'sales_delivery' | 'sales_invoice' | 'sales_credit_note',
     docId: string,
  ) => {
       return orvalMutator<RelatedOut>(

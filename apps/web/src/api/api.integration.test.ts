@@ -14,9 +14,11 @@ const EMAIL = process.env.API_EMAIL ?? 'admin@demo.erp.local';
 type Api = typeof import('./endpoints');
 type Http = typeof import('./http');
 type Docs = typeof import('./docs');
+type Sales = typeof import('./sales');
 let api: Api;
 let http: Http;
 let docs: Docs;
+let sales: Sales;
 const jar = new Map<string, string>();
 
 function installFetch() {
@@ -48,6 +50,7 @@ describe.skipIf(!RUN)('API real: núcleo y maestros', () => {
     http = await import('./http');
     api = await import('./endpoints');
     docs = await import('./docs');
+    sales = await import('./sales');
   });
 
   it('sin sesión /auth/me da 401 y no hay cookie CSRF', async () => {
@@ -278,7 +281,7 @@ describe.skipIf(!RUN)('API real: núcleo y maestros', () => {
       expect(D(after.amount_residual)).toBeCloseTo(total - D(half), 2);
       const over = (total).toFixed(2);
       await expect(docs.paymentsApi.create({ direction: 'outbound', partner_id: ctx.supplier!, amount: over, payment_method_id: ctx.method!, allocations: [{ document_type: 'supplier_invoice', document_id: ctx.invoice!, amount: over }] })).rejects.toMatchObject({ status: 409, code: 'AMOUNT_EXCEEDS_RESIDUAL' });
-      await expect(docs.paymentsApi.create({ direction: 'inbound', partner_id: ctx.supplier!, amount: '1', payment_method_id: ctx.method!, allocations: [{ document_type: 'supplier_invoice', document_id: ctx.invoice!, amount: '1' }] })).rejects.toMatchObject({ status: 422, errors: [{ field: 'direction', code: 'DIRECTION_NOT_SUPPORTED' }] });
+      await expect(docs.paymentsApi.create({ direction: 'inbound', partner_id: ctx.supplier!, amount: '1', payment_method_id: ctx.method!, allocations: [{ document_type: 'supplier_invoice', document_id: ctx.invoice!, amount: '1' }] })).rejects.toMatchObject({ status: 422, errors: [{ field: 'partner_id' }] });
       await expect(docs.supplierInvoicesApi.cancel(ctx.invoice!, after.version, 'ZZ-TEST motivo')).rejects.toMatchObject({ status: 409, code: 'INVOICE_HAS_PAYMENTS' });
       const list = await docs.paymentsApi.list({ page: 1, page_size: 5, filters: { direction: 'outbound', partner_id: ctx.supplier! } });
       expect(list.items.some((i) => i.id === pay.id)).toBe(true);
@@ -338,6 +341,190 @@ describe.skipIf(!RUN)('API real: núcleo y maestros', () => {
         expect(r.origin.length + r.targets.length).toBeGreaterThan(0);
       }
     });
+
+  describe('ventas: ciclo completo', () => {
+    const sfx = Date.now().toString().slice(-7);
+    const ctx: Record<string, string> = {};
+    const D = (v: string | undefined | null) => Number(v ?? 'NaN');
+    const today = new Date().toISOString().slice(0, 10);
+    const plus = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const pdf = async (path: string) => {
+      const res = await fetch(`${API}${path}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toMatch(/application\/pdf/);
+      expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(500);
+    };
+    const stockOf = async () => (await docs.stockApi.list({ page: 1, page_size: 10, filters: { product_id: ctx.product! } })).items[0]!;
+
+    it('preparar: cliente, almacén ZZTEST y producto con stock (20 uds a coste medio 10)', async () => {
+      const cust = (await api.partnersApi('customers').list({ page: 1, page_size: 5, filters: { is_active: 'true' } })).items[0];
+      expect(cust).toBeTruthy();
+      ctx.customer = cust!.id;
+      const wh = (await api.warehousesApi.list(true)).find((w) => w.code === 'ZZTEST' && !w.allow_negative_stock)
+        ?? (await api.warehousesApi.create({ code: 'ZZTEST', name: 'ZZ-TEST Almacén de pruebas', allow_negative_stock: false }));
+      ctx.wh = wh.id;
+      const uom = (await api.uomsApi.categories()).flatMap((c) => c.uoms).find((u) => u.is_reference)!;
+      ctx.uom = uom.id;
+      ctx.tax = (await api.taxesApi.list({ scope: 'sale' })).find((t) => t.is_active)?.id ?? '';
+      const p = await api.productsApi.create({ sku: `ZZ-V-${sfx}`, name: `ZZ-TEST Prod ventas ${sfx}`, type: 'storable', uom_id: uom.id, sale_price: '30', standard_cost: '5', sale_tax_ids: ctx.tax ? [ctx.tax] : [] });
+      ctx.product = p.id;
+      ctx.method = (await api.paymentMethodsApi.list())[0]!.id;
+      const a = await docs.adjustmentsApi.create({ warehouse_id: ctx.wh, reason: 'ZZ-TEST stock inicial', lines: [{ product_id: p.id, quantity_delta: '20', unit_cost: '10' }] });
+      await docs.adjustmentsApi.confirm(a.id, a.version);
+      const st = await stockOf();
+      expect(D(st.on_hand)).toBe(20);
+      expect(D(st.avg_cost)).toBe(10);
+    });
+
+    it('presupuesto: crear, enviar, aceptar y PDF', async () => {
+      const q = await sales.quotesApi.create({ partner_id: ctx.customer!, valid_until: plus(30), prices_include_tax: false, lines: [{ product_id: ctx.product!, description: 'ZZ-TEST línea', quantity: '4', uom_id: ctx.uom!, unit_price: '30.00', discount_percent: '0', tax_ids: ctx.tax ? [ctx.tax] : [], sequence: 1 }] });
+      expect(q.status).toBe('draft');
+      expect(q.number).toBeTruthy();
+      expect(D(q.totals.subtotal)).toBe(120);
+      const sent = await sales.quotesApi.send(q.id, q.version);
+      expect(sent.status).toBe('sent');
+      const acc = await sales.quotesApi.accept(q.id, sent.version);
+      expect(acc.status).toBe('accepted');
+      ctx.quote = q.id;
+      ctx.quoteVersion = String(acc.version);
+      await pdf(`/sales/quotes/${q.id}/pdf`);
+      const list = await sales.quotesApi.list({ page: 1, page_size: 5, sort: '-date', filters: { status: 'accepted' } });
+      expect(list.items.some((i) => i.id === q.id)).toBe(true);
+    });
+
+    it('pedido desde el presupuesto: confirmar reserva el stock; el presupuesto no se convierte dos veces', async () => {
+      const o = await sales.quotesApi.convert(ctx.quote!, { version: Number(ctx.quoteVersion), warehouse_id: ctx.wh });
+      expect(o.status).toBe('draft');
+      expect(o.quote_id).toBe(ctx.quote);
+      const c = await sales.salesOrdersApi.confirm(o.id, o.version);
+      expect(c.status).toBe('confirmed');
+      expect(D(c.lines[0]!.qty_reserved)).toBe(4);
+      ctx.order = o.id;
+      ctx.oline = c.lines[0]!.id;
+      const st = await stockOf();
+      expect(D(st.reserved)).toBe(4);
+      expect(D(st.available)).toBe(16);
+      const q = await sales.quotesApi.get(ctx.quote!);
+      await expect(sales.quotesApi.convert(ctx.quote!, { version: q.version, warehouse_id: ctx.wh })).rejects.toMatchObject({ status: 409 });
+      await pdf(`/sales/orders/${o.id}/pdf`);
+      expect((await sales.salesOrdersApi.reserve(o.id, c.version)).status).toBe('confirmed');
+    });
+
+    it('albarán parcial (3 de 4): más de lo pendiente se rechaza; validar baja el stock a coste medio y consume reserva', async () => {
+      const pend = await sales.salesOrdersApi.pendingLines(ctx.order!, 'delivery');
+      expect(D(pend[0]!.pending)).toBe(4);
+      await expect(sales.deliveriesApi.create({ order_id: ctx.order!, lines: [{ order_line_id: ctx.oline!, quantity: '5' }] })).rejects.toMatchObject({ status: 422 });
+      const d = await sales.deliveriesApi.create({ order_id: ctx.order!, date: today, lines: [{ order_line_id: ctx.oline!, quantity: '3' }] });
+      expect(d.status).toBe('draft');
+      const v = await sales.deliveriesApi.validate(d.id, d.version);
+      expect(v.status).toBe('validated');
+      expect(D(v.lines[0]!.unit_cost)).toBe(10);
+      ctx.delivery = d.id;
+      ctx.dline = v.lines[0]!.id;
+      const st = await stockOf();
+      expect(D(st.on_hand)).toBe(17);
+      expect(D(st.reserved)).toBe(1);
+      expect(D(st.avg_cost)).toBe(10);
+      const o = await sales.salesOrdersApi.get(ctx.order!);
+      expect(o.delivery_status).toBe('partial');
+      expect(D(o.lines[0]!.qty_delivered)).toBe(3);
+      await pdf(`/sales/deliveries/${d.id}/pdf`);
+      const k = await docs.stockApi.kardex(ctx.product!, { warehouse_id: ctx.wh });
+      expect(k.rows.at(-1)!.move.source.type).toBe('sales_delivery');
+      expect(D(k.rows.at(-1)!.balance_qty)).toBe(17);
+    });
+
+    it('factura desde el albarán: borrador sin número, confirmar numera y crea vencimientos', async () => {
+      const [inv] = await sales.salesInvoicesApi.generate({ source_type: 'delivery', source_ids: [ctx.delivery!], group_by_customer: false, date: today, lines: [{ source_line_id: ctx.dline!, quantity: '3' }] });
+      expect(inv!.status).toBe('draft');
+      expect(inv!.number).toBeNull();
+      expect(inv!.type).toBe('invoice');
+      expect(D(inv!.totals.subtotal)).toBe(90);
+      await pdf(`/sales/invoices/${inv!.id}/pdf`);
+      const c = await sales.salesInvoicesApi.confirm(inv!.id, inv!.version);
+      expect(c.status).toBe('confirmed');
+      expect(c.number).toBeTruthy();
+      expect(c.installments.length).toBeGreaterThan(0);
+      expect(D(c.amount_residual)).toBe(D(c.totals.total));
+      expect(c.payment_status).toBe('pending');
+      await expect(sales.salesInvoicesApi.update(c.id, { version: c.version, notes: 'x' })).rejects.toMatchObject({ status: 409, code: 'INVOICE_IMMUTABLE' });
+      ctx.invoice = c.id;
+      ctx.iline = c.lines[0]!.id;
+      const o = await sales.salesOrdersApi.get(ctx.order!);
+      expect(D(o.lines[0]!.qty_invoiced)).toBe(3);
+    });
+
+    it('cobro parcial: la factura pasa a parcial, aparece en sus cobros; cobrar de más y anular con cobros se rechazan', async () => {
+      const inv = await sales.salesInvoicesApi.get(ctx.invoice!);
+      const total = D(inv.totals.total);
+      const half = (total / 2).toFixed(2);
+      const items = await docs.paymentsApi.openItems('inbound', ctx.customer!);
+      expect(items.some((i) => i.document.id === ctx.invoice)).toBe(true);
+      const pay = await docs.paymentsApi.create({ direction: 'inbound', partner_id: ctx.customer!, amount: half, payment_method_id: ctx.method!, date: today, allocations: [{ document_type: 'sales_invoice', document_id: ctx.invoice!, amount: half }] });
+      expect(pay.status).toBe('posted');
+      const after = await sales.salesInvoicesApi.get(ctx.invoice!);
+      expect(after.payment_status).toBe('partial');
+      expect(D(after.amount_paid)).toBe(D(half));
+      const rows = await sales.salesInvoicesApi.payments(ctx.invoice!);
+      expect(rows.map((r) => r.payment.id)).toContain(pay.id);
+      const over = total.toFixed(2);
+      await expect(docs.paymentsApi.create({ direction: 'inbound', partner_id: ctx.customer!, amount: over, payment_method_id: ctx.method!, allocations: [{ document_type: 'sales_invoice', document_id: ctx.invoice!, amount: over }] })).rejects.toMatchObject({ status: 409, code: 'AMOUNT_EXCEEDS_RESIDUAL' });
+      ctx.payment = pay.id;
+      ctx.half = half;
+    });
+
+    it('rectificativa parcial (1 ud): borrador vinculado, al confirmar se aplica a la original (baja el pendiente)', async () => {
+      const before = await sales.salesInvoicesApi.get(ctx.invoice!);
+      await expect(sales.salesInvoicesApi.creditNote(ctx.invoice!, { reason: 'ZZ-TEST abono', mode: 'partial', lines: [{ invoice_line_id: ctx.iline!, quantity: '99' }] })).rejects.toMatchObject({ status: 422 });
+      const cn = await sales.salesInvoicesApi.creditNote(ctx.invoice!, { reason: 'ZZ-TEST abono', mode: 'partial', lines: [{ invoice_line_id: ctx.iline!, quantity: '1' }] });
+      expect(cn.type).toBe('credit_note');
+      expect(cn.status).toBe('draft');
+      expect(cn.rectified_invoice?.id).toBe(ctx.invoice);
+      expect(D(cn.totals.subtotal)).toBe(30);
+      const c = await sales.salesInvoicesApi.confirm(cn.id, cn.version);
+      expect(c.status).toBe('confirmed');
+      expect(c.number).toBeTruthy();
+      const orig = await sales.salesInvoicesApi.get(ctx.invoice!);
+      expect(D(orig.amount_credited)).toBeGreaterThan(0);
+      expect(D(orig.amount_residual)).toBeLessThan(D(before.amount_residual));
+      await pdf(`/sales/invoices/${c.id}/pdf`);
+      const list = await sales.salesInvoicesApi.list({ page: 1, page_size: 10, filters: { type: 'credit_note', customer_id: ctx.customer! } });
+      expect(list.items.some((i) => i.id === cn.id)).toBe(true);
+    });
+
+    it('anular el cobro reabre la factura', async () => {
+      const p = await docs.paymentsApi.get(ctx.payment!);
+      await docs.paymentsApi.cancel(p.id, p.version, 'ZZ-TEST anulación cobro');
+      const inv = await sales.salesInvoicesApi.get(ctx.invoice!);
+      expect(D(inv.amount_paid)).toBe(0);
+    });
+
+    it('dashboard, informe de ventas, antigüedad de cobros y resumen de cliente devuelven datos', async () => {
+      const dash = await sales.reportingApi.dashboard();
+      expect(dash.kpis.length).toBeGreaterThan(0);
+      expect(dash.kpis.map((k) => k.key)).toContain('sales_month');
+      for (const k of dash.kpis) expect(Number.isFinite(D(k.value))).toBe(true);
+      const rep = await sales.reportingApi.sales({ group_by: 'customer', date_from: `${today.slice(0, 4)}-01-01`, date_to: today });
+      expect(rep.rows.length).toBeGreaterThan(0);
+      expect(D(rep.totals.net_amount)).toBeGreaterThan(0);
+      const byProduct = await sales.reportingApi.sales({ group_by: 'product', date_from: `${today.slice(0, 4)}-01-01`, date_to: today });
+      expect(byProduct.rows.some((r) => r.key_code === `ZZ-V-${sfx}`)).toBe(true);
+      const aging = await sales.reportingApi.aging(today);
+      expect(aging.rows.length).toBeGreaterThan(0);
+      expect(aging.totals).toBeTruthy();
+      const row = aging.rows.find((r) => r.partner_id === ctx.customer);
+      expect(row).toBeTruthy();
+      const sum = D(row!.not_due) + D(row!.d1_30) + D(row!.d31_60) + D(row!.d61_90) + D(row!.d90_plus);
+      expect(sum).toBeCloseTo(D(row!.total), 2);
+      const summary = await sales.customerApi.summary(ctx.customer!);
+      expect(summary.invoices).toBeGreaterThan(0);
+      expect(D(summary.pending_balance)).toBeGreaterThan(0);
+      const csv = await fetch(`${API}/reports/sales/export?group_by=customer&date_from=${today.slice(0, 4)}-01-01&date_to=${today}`);
+      expect(csv.status).toBe(200);
+      expect(csv.headers.get('content-type')).toMatch(/text\/csv/);
+    });
+
+  });
 
     it('limpieza: producto y almacén de prueba quedan desactivados cuando es posible', async () => {
       const p = await api.productsApi.get(ctx.product!);

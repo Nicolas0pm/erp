@@ -189,6 +189,7 @@ export async function orvalMutator<T>(config: {
   params?: object;
   data?: unknown;
   headers?: Record<string, string>;
+  responseType?: string;
   signal?: AbortSignal;
 }): Promise<T> {
   const url = config.url.replace(/^\/api\/v1/, '');

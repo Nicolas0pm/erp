@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { productsApi } from '@/api/endpoints';
 import { isApiError } from '@/api/http';
 import type { ProductOut } from '@/api/types';
-import type { DocLineIn, DocLineOut, SalesOrderLineOut } from '@/api/manual/sales';
+import type { DocLineIn, DocLineOut, SalesOrderLineOut } from '@/api/sales';
 import type { TaxRef } from '@/shared/documents/calc';
 import { newLineKey, type EditorLine, type LineProductService, type UomOpt } from '@/shared/documents/lineTypes';
 import { useTaxes, useUoms } from '@/modules/masterdata/lookups';

@@ -8,11 +8,11 @@ import { spotlight } from '@mantine/spotlight';
 import {
   IconChevronDown, IconKeyboard, IconKey, IconLayoutList, IconLogout, IconMoon, IconSearch, IconSun, IconUserCircle,
 } from '@tabler/icons-react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Link, Outlet, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { CommandPalette } from './CommandPalette';
 import { HotkeysHelp } from './HotkeysHelp';
-import { buildNavigation } from './navModel';
+import { buildNavigation, isNavActive } from './navModel';
 import { SessionTimeoutDialog } from './SessionTimeoutDialog';
 import { useDensity } from './preferences';
 import { useSession } from './session-context';
@@ -25,6 +25,7 @@ export function Shell() {
   const { t } = useTranslation();
   const { me, logout, switchCompany } = useSession();
   const { permissions } = usePermissions();
+  const loc = useLocation();
   const [navOpen, setNavOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const { setColorScheme } = useMantineColorScheme();
@@ -120,10 +121,10 @@ export function Shell() {
                       const Icon = i.icon;
                       return (
                         <li key={i.id}>
-                          <NavLink to={i.to} end={i.to === '/'} className="erp-nav-link" onClick={() => setNavOpen(false)}>
+                          <Link to={i.to} className={isNavActive(i.to, loc.pathname, loc.search) ? 'erp-nav-link active' : 'erp-nav-link'} aria-current={isNavActive(i.to, loc.pathname, loc.search) ? 'page' : undefined} onClick={() => setNavOpen(false)}>
                             <Icon size={18} aria-hidden />
                             <span>{t(i.labelKey)}</span>
-                          </NavLink>
+                          </Link>
                         </li>
                       );
                     })}

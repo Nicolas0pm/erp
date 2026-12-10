@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { BarChart } from '@mantine/charts';
 import { Alert, Button, Checkbox, Group, Paper, SegmentedControl, Select, Stack, Table, Text, Title } from '@mantine/core';
 import { IconDownload } from '@tabler/icons-react';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { downloadUrl } from '@/api/http';
-import { reportingApi, salesInvoicesApi } from '@/api/manual/sales';
+import { reportingApi } from '@/api/sales';
 import { useSession } from '@/app/session-context';
 import { DateField } from '@/shared/components/DateFields';
 import { EmptyState, ErrorState, TableSkeleton } from '@/shared/components/states';
@@ -14,7 +14,6 @@ import { Money } from '@/shared/components/ValueText';
 import { useCompanyFormat } from '@/shared/hooks/useCompanyFormat';
 import { usePermissions } from '@/shared/hooks/usePermissions';
 import { dayjs, todayIn } from '@/shared/lib/dates';
-import { AGING_BUCKETS, computeAging } from './aging';
 
 type GroupBy = 'customer' | 'product' | 'category' | 'salesperson';
 
@@ -32,7 +31,7 @@ export function SalesReportPage() {
   const [credits, setCredits] = useState(true);
   const [asTable, setAsTable] = useState(false);
   const rangeOk = !!from && !!to && to >= from && dayjs(to).diff(dayjs(from), 'day') <= 366;
-  const query = { group_by: groupBy, date_from: from, date_to: to, include_credit_notes: credits };
+  const query = { group_by: groupBy as GroupBy, date_from: from, date_to: to, include_credit_notes: credits };
   const report = useQuery({ queryKey: ['report-sales', query], queryFn: () => reportingApi.sales(query), enabled: rangeOk && can('reporting.sales.view') });
 
   const data = (report.data?.rows ?? []).map((r) => ({ name: r.key_name, value: Number(r.net_amount) }));
@@ -86,53 +85,50 @@ export function SalesReportPage() {
   );
 }
 
-/** Antigüedad de cobros calculada en cliente con las facturas confirmadas con pendiente (primeras 100 por estado de cobro). */
+/** Antigüedad de cobros (`GET /reports/receivables-aging`): pendiente por cliente y tramo de vencimiento. */
 function AgingPanel({ today }: { today: string }) {
   const { t } = useTranslation('sales');
-  const statuses = ['pending', 'partial', 'overdue'] as const;
-  const results = useQueries({
-    queries: statuses.map((s) => ({ queryKey: ['aging', s], queryFn: () => salesInvoicesApi.list({ page: 1, page_size: 100, filters: { status: 'confirmed', type: 'invoice', payment_status: s } }) })),
-  });
-  const loading = results.some((r) => r.isLoading);
-  const failed = results.find((r) => r.isError);
-  const items = useMemo(() => results.flatMap((r) => r.data?.items ?? []), [results]);
-  const truncated = results.some((r) => (r.data?.total ?? 0) > 100);
-  const aging = useMemo(() => computeAging(items.map((i) => ({ partnerId: i.partner.id, partnerName: i.partner.name, due_date: i.due_date, residual: i.amount_residual })), today), [items, today]);
+  const q = useQuery({ queryKey: ['aging', today], queryFn: () => reportingApi.aging(today) });
+  const buckets = ['not_due', 'd1_30', 'd31_60', 'd61_90', 'd90_plus'] as const;
+  const rows = q.data?.rows ?? [];
+  const nonZero = (v: string) => v !== '0' && Number(v) !== 0;
   return (
     <Paper p="md" component="section" aria-label={t('aging.title')}>
       <Stack gap="sm">
         <Title order={2} fz="var(--erp-fs-lg)">{t('aging.title')}</Title>
-        {loading && <TableSkeleton columns={7} rows={3} />}
-        {failed && <ErrorState error={failed.error} onRetry={() => results.forEach((r) => void r.refetch())} />}
-        {!loading && !failed && aging.rows.length === 0 && <EmptyState title={t('aging.empty')} />}
-        {!loading && aging.rows.length > 0 && (
+        {q.isLoading && <TableSkeleton columns={7} rows={3} />}
+        {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
+        {q.data && rows.length === 0 && <EmptyState title={t('aging.empty')} />}
+        {rows.length > 0 && (
           <Table aria-label={t('aging.title')} verticalSpacing={6}>
             <Table.Thead>
               <Table.Tr>
                 <Table.Th>{t('list.customer')}</Table.Th>
-                {AGING_BUCKETS.map((b) => <Table.Th key={b} ta="right">{t(`aging.buckets.${b}`)}</Table.Th>)}
+                {buckets.map((b) => <Table.Th key={b} ta="right">{t(`aging.buckets.${b}`)}</Table.Th>)}
                 <Table.Th ta="right">{t('report.total')}</Table.Th>
               </Table.Tr>
             </Table.Thead>
             <Table.Tbody>
-              {aging.rows.map((r) => (
-                <Table.Tr key={r.partnerId}>
-                  <Table.Td>{r.partnerName}</Table.Td>
-                  {AGING_BUCKETS.map((b) => <Table.Td key={b} ta="right">{r.buckets[b] === '0' ? '—' : <Money value={r.buckets[b]} />}</Table.Td>)}
+              {rows.map((r) => (
+                <Table.Tr key={r.partner_id}>
+                  <Table.Td>{r.partner_name}</Table.Td>
+                  {buckets.map((b) => <Table.Td key={b} ta="right">{nonZero(r[b]) ? <Money value={r[b]} /> : '—'}</Table.Td>)}
                   <Table.Td ta="right"><Money value={r.total} /></Table.Td>
                 </Table.Tr>
               ))}
             </Table.Tbody>
-            <Table.Tfoot>
-              <Table.Tr>
-                <Table.Th>{t('report.total')}</Table.Th>
-                {AGING_BUCKETS.map((b) => <Table.Th key={b} ta="right"><Money value={aging.totals[b]} /></Table.Th>)}
-                <Table.Th ta="right"><Money value={aging.total} /></Table.Th>
-              </Table.Tr>
-            </Table.Tfoot>
+            {q.data?.totals && (
+              <Table.Tfoot>
+                <Table.Tr>
+                  <Table.Th>{t('report.total')}</Table.Th>
+                  {buckets.map((b) => <Table.Th key={b} ta="right"><Money value={q.data!.totals![b]} /></Table.Th>)}
+                  <Table.Th ta="right"><Money value={q.data.totals.total} /></Table.Th>
+                </Table.Tr>
+              </Table.Tfoot>
+            )}
           </Table>
         )}
-        {truncated && <Text size="xs" c="dimmed">{t('aging.truncated')}</Text>}
+        {q.data && <Text size="xs" c="dimmed">{t('aging.asOf', { date: q.data.as_of })}</Text>}
       </Stack>
     </Paper>
   );

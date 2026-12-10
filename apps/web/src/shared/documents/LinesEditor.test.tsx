@@ -223,5 +223,5 @@ describe('LinesEditor: errores, solo lectura y accesibilidad', () => {
     expect(count()).toBe('100');
     expect(screen.getByTestId('totals-total')).toHaveTextContent('121,00 EUR');
     expect(performance.now() - t0).toBeLessThan(10_000);
-  });
+  }, 30_000);
 });

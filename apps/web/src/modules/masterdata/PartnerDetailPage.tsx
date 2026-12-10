@@ -146,7 +146,7 @@ function PartnerTabs({ kind, excludeId }: { kind: PartnerKind; excludeId?: strin
   const { can } = usePermissions();
   const [sp, setSp] = useSearchParams();
   const tab = sp.get('tab') ?? 'general';
-  const { formState: { errors }, getValues } = useFormContext<V>();
+  const { formState: { errors } } = useFormContext<V>();
   const terms = usePaymentTermOptions();
   const methods = usePaymentMethodOptions();
   const [matches, setMatches] = useState<TaxIdMatch[]>([]);
@@ -212,7 +212,7 @@ function PartnerTabs({ kind, excludeId }: { kind: PartnerKind; excludeId?: strin
         </Stack>
       </Tabs.Panel>
       {customer && excludeId && (
-        <Tabs.Panel value="documents" pt="md"><CustomerSummary customerId={excludeId} creditLimit={getValues('credit_limit') || null} /></Tabs.Panel>
+        <Tabs.Panel value="documents" pt="md"><CustomerSummary customerId={excludeId} /></Tabs.Panel>
       )}
     </Tabs>
   );

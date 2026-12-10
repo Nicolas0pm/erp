@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Button, Group, Modal, SegmentedControl, Stack, Table, Text, Textarea } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/http';
-import type { CreditNoteIn, SalesInvoiceOut } from '@/api/manual/sales';
+import type { CreditNoteIn, SalesInvoiceOut } from '@/api/sales';
 import { DecimalInput } from '@/shared/components/DecimalInputs';
 import { compareDecimal } from '@/shared/lib/money';
 import { errorMessage } from '@/shared/lib/errors';

@@ -8,6 +8,8 @@ export * from './masterdata/masterdata';
 export * from './partners/partners';
 export * from './products/products';
 export * from './purchasing/purchasing';
+export * from './reporting/reporting';
 export * from './roles/roles';
+export * from './sales/sales';
 export * from './treasury/treasury';
 export * from './users/users';

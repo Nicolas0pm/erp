@@ -6,7 +6,7 @@ import { Link, useNavigate, useParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '@/api/http';
 import { relatedApi } from '@/api/docs';
-import { deliveriesApi, salesInvoicesApi, type DeliveryOut } from '@/api/manual/sales';
+import { deliveriesApi, salesInvoicesApi, type DeliveryOut } from '@/api/sales';
 import { useSession } from '@/app/session-context';
 import { ConflictDialog } from '@/shared/components/ConflictDialog';
 import { useConfirm } from '@/shared/components/ConfirmDialog';

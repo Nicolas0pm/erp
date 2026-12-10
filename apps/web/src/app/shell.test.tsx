@@ -37,3 +37,18 @@ describe('Shell', () => {
     expect(await screen.findByRole('button', { name: 'Cambiar a tema claro' })).toBeInTheDocument();
   });
 });
+
+describe('isNavActive: Pagos y Cobros no se activan a la vez', () => {
+  it('distingue las dos entradas de tesorería por direction (ausente = outbound)', async () => {
+    const { isNavActive } = await import('./navModel');
+    const pagos = '/treasury/payments?direction=outbound';
+    const cobros = '/treasury/payments?direction=inbound';
+    expect(isNavActive(pagos, '/treasury/payments', '')).toBe(true);
+    expect(isNavActive(cobros, '/treasury/payments', '')).toBe(false);
+    expect(isNavActive(cobros, '/treasury/payments', '?direction=inbound')).toBe(true);
+    expect(isNavActive(pagos, '/treasury/payments', '?direction=inbound')).toBe(false);
+    expect(isNavActive(cobros, '/treasury/payments/new', '?direction=inbound&partner_id=1')).toBe(true);
+    expect(isNavActive('/sales/orders', '/sales/orders/o1', '')).toBe(true);
+    expect(isNavActive('/', '/sales/orders', '')).toBe(false);
+  });
+});

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Alert, Anchor, Group, Stack, Table, Text } from '@mantine/core';
+import { Alert, Anchor, Group, Select, Stack, Table, Text } from '@mantine/core';
 import { IconCash, IconDeviceFloppy, IconFileTypePdf, IconReceiptRefund } from '@tabler/icons-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from 'react-router';
@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { companyApi } from '@/api/endpoints';
 import { isApiError } from '@/api/http';
 import { relatedApi } from '@/api/docs';
-import { salesInvoicesApi, type CreditNoteIn, type SalesInvoiceIn, type SalesInvoiceOut } from '@/api/manual/sales';
+import { salesInvoicesApi, type CreditNoteIn, type SalesInvoiceIn, type SalesInvoiceOut } from '@/api/sales';
 import { useSession } from '@/app/session-context';
 import { ConflictDialog } from '@/shared/components/ConflictDialog';
 import { useConfirm } from '@/shared/components/ConfirmDialog';
@@ -82,6 +82,10 @@ function InvoiceEditor({ doc, onReload }: { doc: SalesInvoiceOut | null; onReloa
   const [conflict, setConflict] = useState(false);
   const [saving, setSaving] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
+  const [seriesId, setSeriesId] = useState('');
+  // La serie se elige al confirmar (solo si hay más de una activa para el tipo de documento).
+  const seriesQ = useQuery({ queryKey: ['document-series'], queryFn: companyApi.series, enabled: !!doc && doc.status === 'draft' && can('core.company.view'), staleTime: 5 * 60_000 });
+  const seriesOptions = (seriesQ.data ?? []).filter((s) => s.is_active && s.document_type === (isCredit ? 'sales_credit_note' : 'sales_invoice')).map((s) => ({ value: s.id, label: s.code }));
   const { busy, error, run } = useDocumentActions([['sales-invoices'], ['sales-invoice', doc?.id], ['sales-orders'], ['sales-order'], ['related']]);
   const totals = useMemo(() => computeTotals(lines, { pricesIncludeTax: header.prices_include_tax }), [lines, header.prices_include_tax]);
   const onPricesModeChange = usePricesModeChange(lines, header.prices_include_tax);
@@ -124,7 +128,7 @@ function InvoiceEditor({ doc, onReload }: { doc: SalesInvoiceOut | null; onReloa
       if (!s) return;
       d = s;
     }
-    await run('confirm', () => salesInvoicesApi.confirm(d.id, d.version), t('invoices.confirmed'));
+    await run('confirm', () => salesInvoicesApi.confirm(d.id, d.version, seriesId || undefined), t('invoices.confirmed'));
   };
   const removeDraft = async () => {
     if (!doc) return;
@@ -203,6 +207,9 @@ function InvoiceEditor({ doc, onReload }: { doc: SalesInvoiceOut | null; onReloa
           pricesIncludeTax={header.prices_include_tax} currency={f.currency} readOnly={!editable} errors={errors}
         />
         <TotalsPanel totals={shownTotals} currency={f.currency} pricesIncludeTax={header.prices_include_tax} preview={editable} />
+        {doc?.status === 'draft' && seriesOptions.length > 1 && (
+          <Select label={t('invoices.series')} description={t('invoices.seriesHint')} data={seriesOptions} value={seriesId || null} onChange={(v) => setSeriesId(v ?? '')} clearable maw={260} />
+        )}
         {doc && doc.status === 'confirmed' && (
           <Group align="flex-start" gap="xl" wrap="wrap">
             <Stack gap="xs">

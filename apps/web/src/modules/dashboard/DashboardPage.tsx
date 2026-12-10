@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import Big from 'big.js';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { reportingApi, salesInvoicesApi, salesOrdersApi, type KpiOut } from '@/api/manual/sales';
+import { reportingApi, salesInvoicesApi, salesOrdersApi, type KpiOut } from '@/api/sales';
 import { useSession } from '@/app/session-context';
 import { allowedCreateActions } from '@/app/navModel';
 import { KpiCard } from '@/shared/components/KpiCard';
@@ -160,7 +160,7 @@ function SalesByCustomer() {
   const { me } = useSession();
   const [asTable, setAsTable] = useState(false);
   const today = todayIn(me.active_company.timezone);
-  const query = { group_by: 'customer', date_from: dayjs(today).startOf('month').format('YYYY-MM-DD'), date_to: today };
+  const query = { group_by: 'customer' as const, date_from: dayjs(today).startOf('month').format('YYYY-MM-DD'), date_to: today };
   const q = useQuery({ queryKey: ['dash-sales-customer', query], queryFn: () => reportingApi.sales(query) });
   const rows = (q.data?.rows ?? []).slice(0, 5);
   return (

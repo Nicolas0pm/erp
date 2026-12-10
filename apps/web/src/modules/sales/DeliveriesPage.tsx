@@ -1,6 +1,6 @@
 import { Text } from '@mantine/core';
 import { useTranslation } from 'react-i18next';
-import { deliveriesApi, type DeliveryListItem } from '@/api/manual/sales';
+import { deliveriesApi, type DeliveryListItem } from '@/api/sales';
 import { DataTable, type DataTableColumn } from '@/shared/components/DataTable';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { DateText } from '@/shared/components/ValueText';

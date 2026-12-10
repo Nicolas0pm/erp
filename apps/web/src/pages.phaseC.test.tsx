@@ -278,16 +278,12 @@ describe('Cobros, dashboard e informes', () => {
     expect((await screen.findAllByText('No disponible')).length).toBeGreaterThan(0);
   });
 
-  it('informe de ventas: tabla con totales y antigüedad de cobros por tramo', async () => {
+  it('informe de ventas: tabla con totales y antigüedad de cobros del endpoint', async () => {
     on('GET', '/reports/sales', { rows: [{ key_id: 'c1', key_code: 'C-001', key_name: 'Ferretería Ríos S.L.', invoice_count: 3, net_amount: '4200.00' }, { key_id: 'c2', key_code: 'C-002', key_name: 'Obras Sur', invoice_count: 1, net_amount: '2980.00' }], totals: { net_amount: '7180.00', invoice_count: 4 }, currency_code: 'EUR', generated_at: '2026-12-09T09:41:00Z' });
-    on('GET', '/sales/invoices', (url: URL) => ({
-      items: url.searchParams.get('payment_status') === 'overdue'
-        ? [{ id: 'i9', number: 'FV-9', status: 'confirmed', date: '2020-01-01', partner: { id: 'c1', code: 'C', name: 'Ferretería Ríos S.L.' }, total: '300.00', currency_code: 'EUR', version: 1, type: 'invoice', due_date: '2020-02-01', payment_status: 'overdue', amount_residual: '300.00', salesperson: null }]
-        : url.searchParams.get('payment_status') === 'pending'
-          ? [{ id: 'i8', number: 'FV-8', status: 'confirmed', date: '2099-01-01', partner: { id: 'c2', code: 'C2', name: 'Obras Sur' }, total: '100.00', currency_code: 'EUR', version: 1, type: 'invoice', due_date: '2099-02-01', payment_status: 'pending', amount_residual: '100.00', salesperson: null }]
-          : [],
-      total: 1, page: 1, page_size: 100,
-    }));
+    const row = (id: string, name: string, over: Record<string, string>) => ({ partner_id: id, partner_code: id, partner_name: name, not_due: '0', d1_30: '0', d31_60: '0', d61_90: '0', d90_plus: '0', total: '0', ...over });
+    on('GET', '/reports/receivables-aging', { as_of: '2026-12-09', currency_code: 'EUR', generated_at: '2026-12-09T09:41:00Z',
+      rows: [row('c1', 'Ferretería Ríos S.L.', { d90_plus: '300.00', total: '300.00' }), row('c2', 'Obras Sur', { not_due: '100.00', total: '100.00' })],
+      totals: row('', '', { not_due: '100.00', d90_plus: '300.00', total: '400.00' }) });
     renderApp(<SalesReportPage />, { permissions: ['reporting.sales.view', 'sales.invoice.view'] });
     await userEvent.click(await screen.findByText('Tabla'));
     expect(await screen.findByText('C-001 · Ferretería Ríos S.L.')).toBeInTheDocument();
@@ -297,24 +293,18 @@ describe('Cobros, dashboard e informes', () => {
     const rows = within(aging).getAllByRole('row');
     expect(rows.some((r) => /Ferretería Ríos S\.L\..*300,00/.test(r.textContent ?? ''))).toBe(true);
     expect(rows.some((r) => /Obras Sur.*100,00/.test(r.textContent ?? ''))).toBe(true);
+    expect(rows.at(-1)?.textContent).toMatch(/Total.*400,00/);
   });
 
-  it('resumen del cliente: saldo, vencido, crédito consumido y contadores', async () => {
-    on('GET', '/sales/quotes', { items: [], total: 2, page: 1, page_size: 1 });
-    on('GET', '/sales/orders', { items: [], total: 3, page: 1, page_size: 1 });
-    on('GET', '/sales/invoices', (url: URL) => ({
-      items: url.searchParams.get('page_size') === '100'
-        ? [{ id: 'a', number: 'A', status: 'confirmed', date: '2026-01-01', partner: { id: 'c1', code: 'C', name: 'X' }, total: '1000.00', currency_code: 'EUR', version: 1, type: 'invoice', due_date: '2026-01-31', payment_status: 'overdue', amount_residual: '1000.00', salesperson: null },
-           { id: 'b', number: 'B', status: 'confirmed', date: '2099-01-01', partner: { id: 'c1', code: 'C', name: 'X' }, total: '500.00', currency_code: 'EUR', version: 1, type: 'invoice', due_date: '2099-02-01', payment_status: 'pending', amount_residual: '500.00', salesperson: null }]
-        : [],
-      total: 2, page: 1, page_size: 1,
-    }));
-    renderApp(<CustomerSummary customerId="c1" creditLimit="5000.00" />, { permissions: ['sales.quote.view', 'sales.order.view', 'sales.invoice.view'] });
+  it('resumen del cliente: saldo, vencido, crédito consumido y contadores del endpoint', async () => {
+    on('GET', '/customers/c1/summary', { customer_id: 'c1', currency_code: 'EUR', pending_balance: '1500.00', overdue_amount: '1000.00', overdue_invoices: 1, credit_limit: '5000.00', credit_used: '1500.00',
+      credit_available: '3500.00', credit_balance: '0.00', open_quotes: 2, open_orders: 3, invoices: 7, credit_notes: 0, payments: 4, invoiced_ytd: '9000.00', last_invoice_date: '2026-12-01' });
+    renderApp(<CustomerSummary customerId="c1" />, { permissions: ['sales.quote.view', 'sales.order.view', 'sales.invoice.view'] });
     expect((await screen.findAllByText('1.500,00 EUR')).length).toBe(2);
-    expect(screen.getByText('5.000,00 EUR')).toBeInTheDocument();
     expect(screen.getByText('1.000,00 EUR')).toBeInTheDocument();
     expect(screen.getByRole('progressbar', { name: 'Crédito consumido: 30 %' })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Pedidos (3)' })).toHaveAttribute('href', '/sales/orders?customer_id=c1');
-    expect(screen.getByRole('link', { name: 'Presupuestos (2)' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Pedidos abiertos (3)' })).toHaveAttribute('href', '/sales/orders?customer_id=c1');
+    expect(screen.getByRole('link', { name: 'Facturas vencidas (1)' })).toHaveAttribute('href', '/sales/invoices?customer_id=c1&payment_status=overdue');
+    expect(screen.queryByRole('link', { name: /Cobros/ })).not.toBeInTheDocument();
   });
 });

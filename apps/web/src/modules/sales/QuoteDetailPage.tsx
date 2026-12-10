@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { companyApi } from '@/api/endpoints';
 import { isApiError } from '@/api/http';
 import { relatedApi } from '@/api/docs';
-import { quotesApi, type QuoteIn, type QuoteOut } from '@/api/manual/sales';
+import { quotesApi, type QuoteIn, type QuoteOut } from '@/api/sales';
 import { useSession } from '@/app/session-context';
 import { ConflictDialog } from '@/shared/components/ConflictDialog';
 import { useConfirm } from '@/shared/components/ConfirmDialog';

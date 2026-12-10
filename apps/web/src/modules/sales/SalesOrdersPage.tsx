@@ -2,7 +2,7 @@ import { Button, Text } from '@mantine/core';
 import { IconPlus } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import { salesOrdersApi, type SalesOrderListItem } from '@/api/manual/sales';
+import { salesOrdersApi, type SalesOrderListItem } from '@/api/sales';
 import { DataTable, type DataTableColumn } from '@/shared/components/DataTable';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { DateText, Money } from '@/shared/components/ValueText';
