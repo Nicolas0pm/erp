@@ -1,0 +1,74 @@
+name: Backup de la base de datos
+
+# Copia nocturna de Neon: pg_dump -Fc -> cifrado con age (clave PUBLICA) -> artifact de GitHub Actions.
+# Solo quien tenga la clave PRIVADA (que NO esta en GitHub) puede descifrarla. Ver docs/09-despliegue.md.
+#
+# LIMITES (importante):
+#  - Los artifacts CADUCAN: retention-days=30 (GitHub permite hasta 90 por defecto). Pasado ese plazo se borran solos.
+#  - En GitHub Free, el almacenamiento de artifacts del repositorio privado es de 500 MB (compartido con Packages).
+#    30 copias diarias deben caber ahi: cada copia debe pesar menos de unos 16 MB. Si la BD crece, baja
+#    retention-days o descarga las copias a tu equipo.
+#  - Para conservar copias sin caducidad, descargalas (gh run download) y guardalas fuera de GitHub.
+
+on:
+  schedule:
+    - cron: "17 3 * * *"   # todos los dias 03:17 UTC (GitHub puede retrasarlo unos minutos)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PG_MAJOR: "17"   # debe ser >= a la version de PostgreSQL del proyecto Neon
+    steps:
+      - name: Comprobar secrets
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          test -n "$NEON_DIRECT_URL" || { echo "::error::Falta el secret NEON_DIRECT_URL"; exit 1; }
+          case "$BACKUP_AGE_PUBLIC_KEY" in age1*) ;; *) echo "::error::BACKUP_AGE_PUBLIC_KEY no es una clave publica age (age1...)"; exit 1;; esac
+
+      - name: Instalar pg_dump y age
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends postgresql-common age
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends "postgresql-client-${PG_MAJOR}"
+          "/usr/lib/postgresql/${PG_MAJOR}/bin/pg_dump" --version
+
+      - name: Volcar, comprobar y cifrar
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+          BACKUP_AGE_PUBLIC_KEY: ${{ secrets.BACKUP_AGE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          BIN="/usr/lib/postgresql/${PG_MAJOR}/bin"
+          STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+          mkdir -p out
+          # Conexion DIRECTA (sin -pooler). La cadena nunca se imprime.
+          "$BIN/pg_dump" --dbname="$NEON_DIRECT_URL" --format=custom --no-password --file=erp.dump
+          # El volcado debe ser legible y contener tablas antes de cifrarlo
+          "$BIN/pg_restore" --list erp.dump > erp.list
+          grep -q "TABLE public companies" erp.list
+          rm -f erp.list
+          age --recipient "$BACKUP_AGE_PUBLIC_KEY" --output "out/erp-${STAMP}.dump.age" erp.dump
+          shred -u erp.dump 2>/dev/null || rm -f erp.dump
+          ls -l out
+          echo "BACKUP_FILE=erp-${STAMP}.dump.age" >> "$GITHUB_ENV"
+
+      - name: Subir artifact (30 dias)
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: out/${{ env.BACKUP_FILE }}
+          retention-days: 30
+          if-no-files-found: error

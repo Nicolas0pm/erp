@@ -1,0 +1,31 @@
+name: Keep-warm (opcional, DESACTIVADO por defecto)
+
+# Hace ping a /api/v1/health para que Render Free no se duerma en horario de trabajo.
+# Desactivado: el job solo corre si defines la variable de repositorio KEEP_WARM_ENABLED=true
+# (Settings > Secrets and variables > Actions > Variables) y la variable API_HEALTH_URL.
+#
+# ANTES DE ACTIVARLO, lee los limites:
+#  - Render Free: 750 horas de instancia al mes por workspace; una sola API 24/7 (744 h) cabe, pero con
+#    otro servicio gratuito en el mismo workspace no. Una API despierta no ahorra horas (consume mas).
+#  - GitHub Free: ~2.000 minutos/mes en repos privados y cada ejecucion se factura como minimo 1 minuto.
+#    Este cron (cada 14 min, 12 h, L-V) son ~1.100 minutos/mes: casi la mitad de la cuota.
+#  - Los crons de GitHub no son puntuales y pueden saltarse ejecuciones: no garantiza que no se duerma.
+#  Alternativa: un monitor de disponibilidad externo gratuito, o aceptar el arranque en frio (~1 min).
+
+on:
+  schedule:
+    - cron: "*/14 7-18 * * 1-5"   # UTC, lunes a viernes
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: ${{ vars.KEEP_WARM_ENABLED == 'true' && vars.API_HEALTH_URL != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: GET /api/v1/health
+        env:
+          API_HEALTH_URL: ${{ vars.API_HEALTH_URL }}
+        run: curl --fail --silent --show-error --max-time 90 --retry 1 "$API_HEALTH_URL"

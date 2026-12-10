@@ -1,0 +1,43 @@
+name: Migraciones (manual)
+
+# Alternativa a las migraciones del arranque del contenedor: pon RUN_MIGRATIONS=false en Render
+# y ejecuta este workflow a mano (Actions > Migraciones (manual) > Run workflow) ANTES de desplegar
+# un cambio de esquema. No se ejecuta nunca solo.
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmar:
+        description: 'Escribe MIGRAR para aplicar "alembic upgrade head" en PRODUCCION (Neon)'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    if: ${{ inputs.confirmar == 'MIGRAR' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: apps/api/pyproject.toml
+      - name: Instalar la API
+        run: pip install .
+      - name: alembic upgrade head
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$NEON_DIRECT_URL" || { echo "::error::Falta el secret NEON_DIRECT_URL"; exit 1; }
+          # Neon entrega postgresql://; SQLAlchemy con psycopg 3 necesita postgresql+psycopg://
+          export ALEMBIC_URL="postgresql+psycopg://${NEON_DIRECT_URL#*://}"
+          alembic upgrade head

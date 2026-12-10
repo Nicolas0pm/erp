@@ -1,0 +1,25 @@
+# Secretos y entornos
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+# Control de versiones y caches
+.git/
+.gitignore
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+# Lo que no hace falta en produccion
+tests/
+openapi.json
+README.md
+Dockerfile
+.dockerignore
+node_modules/
+*.log

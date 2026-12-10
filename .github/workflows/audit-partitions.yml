@@ -1,0 +1,26 @@
+name: Particiones de auditoria
+
+# audit_log se particiona por mes. Este job garantiza las particiones del mes actual y los 3 siguientes
+# (db/schema.sql: fn_audit_ensure_partitions). Solo el propietario puede ejecutarla: usa la conexion directa.
+# Si falla, GitHub avisa por correo. Tambien se puede lanzar a mano (Actions > Run workflow).
+
+on:
+  schedule:
+    - cron: "5 4 1 * *"   # dia 1 de cada mes, 04:05 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ensure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Crear particiones (3 meses por delante)
+        env:
+          NEON_DIRECT_URL: ${{ secrets.NEON_DIRECT_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$NEON_DIRECT_URL" || { echo "::error::Falta el secret NEON_DIRECT_URL"; exit 1; }
+          psql "$NEON_DIRECT_URL" --no-psqlrc -v ON_ERROR_STOP=1 -c "select fn_audit_ensure_partitions(3);"

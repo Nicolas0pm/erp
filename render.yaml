@@ -1,0 +1,56 @@
+# Render Blueprint: API del ERP (plan gratuito, Docker). Guia: docs/09-despliegue.md
+# Se aplica desde el panel: New > Blueprint > repositorio. Render pedira los valores marcados sync:false.
+services:
+  - type: web
+    name: erp-api
+    runtime: docker
+    plan: free                      # 512 MB, se duerme tras 15 min sin trafico
+    region: frankfurt               # no se puede cambiar despues; elige la misma zona que Neon (AWS eu-central-1)
+    rootDir: apps/api
+    dockerfilePath: ./Dockerfile    # relativo a rootDir
+    dockerContext: .                # relativo a rootDir
+    healthCheckPath: /api/v1/health # no toca la BD (no despierta Neon)
+    autoDeployTrigger: checksPass   # despliega al pasar los checks de GitHub Actions (ci.yml) sobre main
+    maxShutdownDelaySeconds: 30
+    buildFilter:
+      paths:                        # relativas a la raiz del repositorio
+        - apps/api/**
+        - render.yaml
+    envVars:
+      # --- Entorno ---
+      - key: ENVIRONMENT
+        value: production
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: LOG_LEVEL
+        value: INFO
+      - key: EXPOSE_OPENAPI
+        value: "false"
+      - key: RUN_MIGRATIONS         # el contenedor ejecuta `alembic upgrade head` antes de arrancar
+        value: "true"
+      # --- Secretos (los pegas en el panel; no se guardan en el repo) ---
+      - key: SECRET_KEY
+        generateValue: true         # Render genera 256 bits aleatorios una sola vez
+      - key: DATABASE_URL           # Neon, rol erp_app, host -pooler. Formato postgresql+psycopg://...
+        sync: false
+      - key: DATABASE_URL_DIRECT    # Neon, rol propietario, host directo. Solo migraciones
+        sync: false
+      # --- Red (detras de Vercel + Render) ---
+      - key: ALLOWED_HOSTS
+        value: "*"
+      # TRUSTED_PROXIES y CORS_ORIGINS se dejan sin definir a proposito (ver docs/09-despliegue.md, seccion 4)
+      - key: APP_BASE_URL           # URL publica de Vercel, p. ej. https://erp-xxxx.vercel.app (enlaces de correo)
+        sync: false
+      # --- Conexiones a la BD ---
+      - key: DB_POOL_SIZE
+        value: "3"
+      - key: DB_MAX_OVERFLOW
+        value: "2"
+      # --- Sesion ---
+      - key: SESSION_IDLE_MINUTES
+        value: "30"
+      - key: SESSION_ABSOLUTE_HOURS
+        value: "12"
+      # Correo opcional (Brevo/Resend). Sin SMTP_HOST el admin genera el enlace de restablecimiento.
+      # Render Free bloquea los puertos 25, 465 y 587: usa un proveedor con puerto 2525 o API HTTPS.
+      # - key: SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASSWORD / MAIL_FROM
