@@ -26,7 +26,7 @@ def _fmt(v: Any, decimal_comma: bool) -> str:
         return v.isoformat()
     s = str(v)
     # Evita inyeccion de formulas en hojas de calculo
-    return "'" + s if s[:1] in ("=", "+", "-", "@") and not _is_number(s) else s
+    return "'" + s if s[:1] in ("=", "+", "-", "@", "\t", "\r", "|") and not _is_number(s) else s
 
 
 def _is_number(s: str) -> bool:

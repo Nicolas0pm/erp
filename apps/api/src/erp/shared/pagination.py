@@ -37,7 +37,7 @@ class ListParams:
 
 
 def list_params(
-    page: Annotated[int, Query(ge=1)] = 1,
+    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
     sort: Annotated[str | None, Query(description="Campos separados por coma; prefijo '-' = descendente")] = None,
     q: Annotated[str | None, Query(max_length=100, description="Busqueda libre")] = None,

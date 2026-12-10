@@ -1035,7 +1035,7 @@ Leyenda: `[ Texto ]` botón · `[Texto____]` campo de texto · `[Texto  v]` sele
 | Estado | Presentación |
 |---|---|
 | Error `401 INVALID_CREDENTIALS` | `Alert` rojo sobre el formulario: "Correo o contraseña incorrectos". No indica cuál falla. Foco al `Alert`. |
-| `429 ACCOUNT_LOCKED` | `Alert` ámbar: "Cuenta bloqueada temporalmente por demasiados intentos. Vuelve a intentarlo en 14 min." con `Retry-After` convertido a minutos; botón deshabilitado con cuenta atrás. |
+| `429 ACCOUNT_LOCKED` (**ya no se emite**, ver docs/03: la cuenta bloqueada responde `401 INVALID_CREDENTIALS`; mostrar un mensaje genérico) | `Alert` ámbar: "Cuenta bloqueada temporalmente por demasiados intentos. Vuelve a intentarlo en 14 min." con `Retry-After` convertido a minutos; botón deshabilitado con cuenta atrás. |
 | `429 TOO_MANY_ATTEMPTS` | "Demasiados intentos desde esta red. Espera un minuto." |
 | Primera petición lenta | `ServerWakeBanner`; el botón "Entrar" muestra `loading`. |
 | Sesión caducada | Mensaje informativo arriba: "Tu sesión ha caducado. Vuelve a entrar." y `?next=` conservado. |

@@ -48,7 +48,8 @@ def _out(p: Principal, pr: Product) -> ProductOut:
             summary = StockSummary(on_hand=t.on_hand, reserved=t.reserved, available=t.available, incoming=t.incoming)
     return ProductOut(
         id=pr.id, sku=pr.sku, name=pr.name, description=pr.description, type=pr.type, category_id=pr.category_id,
-        uom_id=pr.uom_id, purchase_uom_id=pr.purchase_uom_id, sale_price=pr.sale_price, standard_cost=pr.standard_cost,
+        uom_id=pr.uom_id, purchase_uom_id=pr.purchase_uom_id, sale_price=pr.sale_price,
+        standard_cost=pr.standard_cost if p.has("masterdata.product.view_cost") else None,
         barcode=pr.barcode, sale_tax_ids=pr.tax_ids("sale"), purchase_tax_ids=pr.tax_ids("purchase"), notes=pr.notes,
         is_active=pr.is_active, image_url=pr.image_url, avg_cost=avg_cost, stock_summary=summary, version=pr.version,
         created_at=pr.created_at, created_by=refs.get(pr.created_by) if pr.created_by else None,

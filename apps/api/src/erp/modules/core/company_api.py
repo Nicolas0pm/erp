@@ -40,7 +40,7 @@ def update_current_company(body: CompanyUpdate, p: CompEdit) -> CompanyOut:
     return svc.update_company(p, body)
 
 
-@router.put("/companies/current/logo", response_model=LogoOut, summary="Subir el logo (PNG, JPEG o SVG, max 512 KB)")
+@router.put("/companies/current/logo", response_model=LogoOut, summary="Subir el logo (PNG o JPEG, max 512 KB)")
 def put_logo(file: UploadFile, p: CompEdit) -> LogoOut:
     content = file.file.read(svc.LOGO_MAX_BYTES + 1)
     if len(content) > svc.LOGO_MAX_BYTES:
@@ -57,6 +57,8 @@ def get_logo(p: Authed) -> Response:
         headers={
             "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'",
             "X-Content-Type-Options": "nosniff",
+            # SVG heredados (ya no se aceptan): se descargan, nunca se renderizan en nuestro origen
+            "Content-Disposition": f'{"attachment" if "svg" in mime else "inline"}; filename="logo.{"png" if mime == "image/png" else "jpg" if mime == "image/jpeg" else "svg"}"',
         },
     )
 

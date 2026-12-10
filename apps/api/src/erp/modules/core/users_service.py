@@ -9,7 +9,7 @@ from sqlalchemy import Select, exists, func, select
 from sqlalchemy.orm import Session
 
 from erp.config import get_settings
-from erp.modules.core import auth_service
+from erp.modules.core import auth_service, authz
 from erp.modules.core.models import AuditLog, Company, Membership, MembershipRole, Role, User
 from erp.modules.core.schemas import (
     AssignmentIn,
@@ -26,7 +26,8 @@ from erp.shared.errors import conflict, forbidden, not_found, unprocessable
 from erp.shared.mailer import send_mail
 from erp.shared.pagination import ListParams, apply_sort, ilike_any, paginate
 from erp.shared.passwords import hash_password, validate_password
-from erp.shared.security import Principal, effective_permissions
+from erp.shared.security import Principal
+from erp.shared.tenancy import cross_tenant_writes
 
 SORTABLE = {"name": User.name, "email": User.email, "created_at": User.created_at, "last_login_at": User.last_login_at}
 
@@ -115,19 +116,72 @@ def get_user(p: Principal, user_id: uuid.UUID) -> UserOut:
 
 
 # ------------------------------------------------------------------ asignaciones
-def _actor_can_manage(p: Principal, company_id: uuid.UUID) -> None:
-    """Solo se asignan roles en empresas donde el actor es miembro y tiene core.role.edit."""
+def _actor_can_manage(p: Principal, company_id: uuid.UUID) -> frozenset[str]:
+    """Solo se asignan roles en empresas donde el actor es miembro y tiene core.role.edit. Devuelve sus permisos ahi."""
     if company_id == p.company_id:
         if not p.has("core.role.edit"):
             raise forbidden()
-        return
-    mid = p.db.execute(
-        select(Membership.id)
-        .where(Membership.company_id == company_id, Membership.user_id == p.user.id, Membership.is_active.is_(True))
+        return p.permissions
+    perms = authz.membership_permissions(p.db, company_id, p.user.id)
+    if perms is None or "core.role.edit" not in perms:
+        raise forbidden("COMPANY_NOT_ALLOWED", "No puedes asignar roles en esa empresa")
+    return perms
+
+
+def _apply_company(p: Principal, user: User, a: AssignmentIn, actor_perms: frozenset[str]) -> None:
+    db = p.db
+    roles = (
+        db.execute(
+            select(Role)
+            .where(Role.id.in_(a.role_ids), Role.company_id == a.company_id)
+            .execution_options(skip_tenant=True)
+        )
+        .scalars()
+        .all()
+        if a.role_ids
+        else []
+    )
+    if len(roles) != len(set(a.role_ids)):
+        raise unprocessable("assignments.role_ids", "ROLE_NOT_IN_COMPANY", "Algun rol no pertenece a la empresa")
+
+    m = db.execute(
+        select(Membership)
+        .where(Membership.company_id == a.company_id, Membership.user_id == user.id)
         .execution_options(skip_tenant=True)
     ).scalar_one_or_none()
-    if mid is None or "core.role.edit" not in effective_permissions(p.db, mid):
-        raise forbidden("COMPANY_NOT_ALLOWED", "No puedes asignar roles en esa empresa")
+    current_links: dict[uuid.UUID, MembershipRole] = {}
+    if m is not None:
+        current_links = {
+            link.role_id: link
+            for link in db.execute(
+                select(MembershipRole).where(MembershipRole.membership_id == m.id).execution_options(skip_tenant=True)
+            ).scalars()
+        }
+    wanted = {r.id for r in roles}
+    # No se concede ni se retira un rol cuyos permisos el actor no tiene.
+    changed = wanted ^ set(current_links)
+    for perms in authz.role_permission_sets(db, changed).values():
+        authz.assert_can_grant(actor_perms, perms)
+
+    with cross_tenant_writes(db):  # el actor ya se ha validado contra la empresa destino
+        if m is None:
+            m = Membership(company_id=a.company_id, user_id=user.id, is_default=False, is_active=True)
+            m.user = user
+            db.add(m)
+        m.is_active = True
+        db.flush()
+        for rid, link in current_links.items():
+            if rid not in wanted:
+                db.delete(link)
+        for rid in wanted - set(current_links):
+            db.add(MembershipRole(company_id=a.company_id, membership_id=m.id, role_id=rid))
+        db.flush()
+    if set(current_links) != wanted:
+        audit.record(
+            db, "permission_change", "membership", m.id,
+            {"role_ids": [sorted(map(str, current_links)), sorted(map(str, wanted))]},
+            company_id=a.company_id, parent=("user", user.id),
+        )  # fmt: skip
 
 
 def apply_assignments(p: Principal, user: User, assignments: list[AssignmentIn]) -> None:
@@ -136,46 +190,7 @@ def apply_assignments(p: Principal, user: User, assignments: list[AssignmentIn])
     if len({a.company_id for a in assignments}) != len(assignments):
         raise unprocessable("assignments", "DUPLICATE_COMPANY")
     for a in assignments:
-        _actor_can_manage(p, a.company_id)
-        roles = (
-            db.execute(
-                select(Role)
-                .where(Role.id.in_(a.role_ids), Role.company_id == a.company_id)
-                .execution_options(skip_tenant=True)
-            )
-            .scalars()
-            .all()
-            if a.role_ids
-            else []
-        )
-        if len(roles) != len(set(a.role_ids)):
-            raise unprocessable("assignments.role_ids", "ROLE_NOT_IN_COMPANY", "Algun rol no pertenece a la empresa")
-
-        m = db.execute(
-            select(Membership)
-            .where(Membership.company_id == a.company_id, Membership.user_id == user.id)
-            .execution_options(skip_tenant=True)
-        ).scalar_one_or_none()
-        if m is None:
-            m = Membership(company_id=a.company_id, user_id=user.id, is_default=False, is_active=True)
-            m.user = user
-            db.add(m)
-        m.is_active = True
-        db.flush()
-        current = {link.role_id: link for link in m.role_links}
-        wanted = {r.id for r in roles}
-        for rid, link in current.items():
-            if rid not in wanted:
-                m.role_links.remove(link)
-        for r in roles:
-            if r.id not in current:
-                m.role_links.append(MembershipRole(company_id=a.company_id, membership_id=m.id, role_id=r.id))
-        if set(current) != wanted:
-            audit.record(
-                db, "permission_change", "membership", m.id,
-                {"role_ids": [sorted(map(str, current)), sorted(map(str, wanted))]},
-                company_id=a.company_id, parent=("user", user.id),
-            )  # fmt: skip
+        _apply_company(p, user, a, _actor_can_manage(p, a.company_id))
 
     # Predeterminada: a lo sumo una por usuario (indice unico parcial)
     chosen = next((a.company_id for a in assignments if a.is_default), None)
@@ -198,10 +213,32 @@ def apply_assignments(p: Principal, user: User, assignments: list[AssignmentIn])
 
 
 # ------------------------------------------------------------------ operaciones
+def _audit_other_companies(
+    p: Principal, user: User, companies: list[uuid.UUID], action: str, changes: dict[str, Any] | None = None
+) -> None:
+    """Deja rastro tambien en las demas empresas del usuario (la de la peticion ya se audita ella sola)."""
+    for cid in companies:
+        if cid != p.company_id:
+            audit.record(p.db, action, "user", user.id, changes, company_id=cid)
+
+
 def create_user(p: Principal, data: UserCreate) -> UserOut:
     db = p.db
-    if db.execute(select(User.id).where(User.email == data.email).execution_options(skip_tenant=True)).first():
-        raise conflict("DUPLICATE", "Ya existe un usuario con ese email")
+    existing: User | None = db.execute(
+        select(User).where(User.email == data.email).execution_options(skip_tenant=True)
+    ).scalar_one_or_none()
+    if existing is not None:
+        in_mine = db.execute(
+            select(Membership.id).where(Membership.user_id == existing.id, Membership.company_id == p.active_company)
+        ).first()
+        if in_mine:
+            raise conflict("DUPLICATE", "Ya existe un usuario con ese email")
+        # El email existe en otra empresa: no se revela. Se anade la membresia con los roles pedidos (si el actor
+        # puede concederlos) y se responde igual que en un alta nueva, sin tocar la clave ni el nombre del usuario.
+        apply_assignments(p, existing, data.assignments)
+        audit.record(db, "membership_added", "user", existing.id, {"by": "create_user"})
+        out = to_out(db, [existing], p.user.id)[0]
+        return out.model_copy(update={"name": data.name})
     if data.password is not None:
         validate_password(data.password, field="password", email=data.email)
         pw_hash = hash_password(data.password)
@@ -220,7 +257,10 @@ def update_user(p: Principal, user_id: uuid.UUID, data: UserUpdate) -> UserOut:
     check_version(user, data.version)
     if data.name is not None:
         user.name = data.name
+    old_email = user.email
+    other_companies: list[uuid.UUID] = []
     if data.email is not None and data.email != user.email:
+        other_companies = authz.require_dominates(p, user)  # cambiar el email es tomar la cuenta (reset por correo)
         if p.db.execute(
             select(User.id).where(User.email == data.email, User.id != user.id).execution_options(skip_tenant=True)
         ).first():
@@ -229,6 +269,8 @@ def update_user(p: Principal, user_id: uuid.UUID, data: UserUpdate) -> UserOut:
     if data.locale is not None:
         user.locale = data.locale
     flush_checked(p.db)
+    if other_companies:
+        _audit_other_companies(p, user, other_companies, "email_changed", {"email": [old_email, user.email]})
     return to_out(p.db, [user], p.user.id)[0]
 
 
@@ -237,8 +279,10 @@ def set_active(p: Principal, user_id: uuid.UUID, version: int, active: bool) -> 
     check_version(user, version)
     if not active and user.id == p.user.id:
         raise conflict("CANNOT_DEACTIVATE_SELF", "No puedes desactivarte a ti mismo")
+    companies = authz.require_dominates(p, user)  # is_active es global: afecta a todas sus empresas
     user.is_active = active
     flush_checked(p.db)
+    _audit_other_companies(p, user, companies, "user_deactivated" if not active else "user_activated")
     if not active:
         auth_service.revoke_sessions(p.db, user.id)  # invalida todas sus sesiones
     return to_out(p.db, [user], p.user.id)[0]
@@ -281,19 +325,19 @@ def delete_user(p: Principal, user_id: uuid.UUID) -> None:
 def request_password_reset(
     p: Principal, user_id: uuid.UUID, send_email: bool, background: list[tuple[str, str]]
 ) -> PasswordResetLinkOut:
-    if send_email and not get_settings().smtp_enabled:
+    smtp = get_settings().smtp_enabled
+    if send_email and not smtp:
         raise conflict("SMTP_NOT_CONFIGURED", "No hay servidor de correo configurado")
     user = get_member(p, user_id)
+    companies = authz.require_dominates(p, user)  # el enlace permite tomar la cuenta en todas sus empresas
+    # Con SMTP el enlace solo viaja por correo al propio usuario: el admin nunca lo ve.
+    by_email = smtp
     token = auth_service.create_reset_token(p.db, user)
     url = auth_service.reset_url(token)
-    audit.record(
-        p.db,
-        "password_reset_requested",
-        "user",
-        user.id,
-        {"by_admin": True, "delivery": "email" if send_email else "link"},
-    )
-    if send_email:
+    changes = {"by_admin": True, "delivery": "email" if by_email else "link"}
+    audit.record(p.db, "password_reset_requested", "user", user.id, changes)
+    _audit_other_companies(p, user, companies, "password_reset_requested", changes)
+    if by_email:
         background.append((user.email, url))
         return PasswordResetLinkOut(reset_url=None)
     return PasswordResetLinkOut(reset_url=url)

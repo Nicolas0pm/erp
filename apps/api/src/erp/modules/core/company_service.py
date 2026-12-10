@@ -122,7 +122,7 @@ def save_logo(p: Principal, content: bytes, content_type: str | None) -> str:
         raise AppError(413, "PAYLOAD_TOO_LARGE", "El logo supera 512 KB")
     mime = _sniff(content)
     if mime is None:
-        raise unprocessable("file", "UNSUPPORTED_FILE_TYPE", "Solo se admiten PNG, JPEG o SVG")
+        raise unprocessable("file", "UNSUPPORTED_FILE_TYPE", "Solo se admiten imagenes PNG o JPEG validas")
     c = current_company(p.db, p.active_company)
     c.logo = content
     c.logo_mime = mime
@@ -130,20 +130,41 @@ def save_logo(p: Principal, content: bytes, content_type: str | None) -> str:
     return LOGO_URL
 
 
+LOGO_MAX_PIXELS = 16_000_000
+_END_MARKERS = {"image/png": b"IEND\xaeB`\x82", "image/jpeg": b"\xff\xd9"}
+_PIL_FORMATS = {"PNG": "image/png", "JPEG": "image/jpeg"}
+
+
 def _sniff(content: bytes) -> str | None:
-    """Tipo por 'magic bytes' (no se confia en la cabecera). SVG: solo si es texto sin scripts."""
-    for mime, magic in LOGO_TYPES.items():
-        if content.startswith(magic):
-            return mime
-    head = content[:1024].lstrip().lower()
-    if head.startswith((b"<?xml", b"<svg")) and b"<svg" in content[:2048].lower():
-        low = content.lower()
-        if any(
-            bad in low for bad in (b"<script", b"javascript:", b"onload=", b"onerror=", b"<foreignobject", b"<!entity")
-        ):
-            return None
-        return "image/svg+xml"
-    return None
+    """Solo PNG o JPEG, y solo si el archivo COMPLETO se decodifica como imagen (no basta con los magic bytes).
+
+    SVG se rechaza: es un documento activo (scripts, entidades externas) y no hace falta para un logo (S6).
+    """
+    if not any(content.startswith(magic) for magic in LOGO_TYPES.values()):
+        return None
+    import io
+    import warnings
+
+    from PIL import Image
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")  # DecompressionBombWarning y similares cuentan como invalido
+            with Image.open(io.BytesIO(content)) as img:
+                fmt = img.format or ""
+                if img.width * img.height > LOGO_MAX_PIXELS:
+                    return None
+                img.verify()  # comprueba la estructura y los CRC de todos los bloques
+            with Image.open(io.BytesIO(content)) as img:
+                img.load()  # decodifica todos los pixeles
+    except Exception:
+        return None
+    mime = _PIL_FORMATS.get(fmt)
+    if not mime or not content.startswith(LOGO_TYPES[mime]):
+        return None
+    # Nada de datos tras el final de la imagen (carga oculta / poliglotas)
+    tail = _END_MARKERS[mime]
+    return mime if content.endswith(tail) else None
 
 
 def get_logo(db: Session, company_id: uuid.UUID) -> tuple[bytes, str]:

@@ -443,7 +443,7 @@ Trazabilidad entre documentos (principio "un dato se introduce una vez"): cada l
 | 409 | `VERSION_CONFLICT`, `INVALID_STATE_TRANSITION`, `DUPLICATE`, `HAS_DEPENDENCIES`, `INSUFFICIENT_STOCK`, `DUPLICATE_SUPPLIER_INVOICE`, `AMOUNT_EXCEEDS_RESIDUAL`, `DATE_BEFORE_LAST_INVOICE`, `FISCAL_YEAR_CLOSED` |
 | 413 | `PAYLOAD_TOO_LARGE` |
 | 422 | `VALIDATION_ERROR` (con `errors[]`) |
-| 429 | `TOO_MANY_ATTEMPTS`, `ACCOUNT_LOCKED` (con `Retry-After`) |
+| 429 | `TOO_MANY_ATTEMPTS` (con `Retry-After`). `ACCOUNT_LOCKED` ya no se emite (S5): la cuenta bloqueada responde `401 INVALID_CREDENTIALS` |
 | 500 | `INTERNAL_ERROR` (sin detalles internos; solo `request_id`) |
 
 ### 6.6 Cabeceras
@@ -460,7 +460,7 @@ Trazabilidad entre documentos (principio "un dato se introduce una vez"): cada l
 - Caducidad por **inactividad de 30 min** (configurable por empresa, RNF-SEG-002), deslizante (`last_seen_at` se actualiza como máximo una vez por minuto), y **caducidad absoluta de 12 h**.
 - Desactivar un usuario o cambiar su contraseña invalida todas sus sesiones.
 - **CSRF**: además de `SameSite=Lax`, doble envío. Una cookie `erp_csrf` legible (no HttpOnly) cuyo valor se repite en la cabecera `X-CSRF-Token` en `POST/PATCH/PUT/DELETE`.
-- **Bloqueo** (RF-NUC-001): 5 fallos consecutivos → `locked_until = now + 15 min` (configurable). Un login correcto pone el contador a cero. Durante el bloqueo se responde `429 ACCOUNT_LOCKED` aunque la contraseña sea correcta.
+- **Bloqueo** (RF-NUC-001): 5 fallos consecutivos → `locked_until = now + 15 min` (configurable). Un login correcto pone el contador a cero. Durante el bloqueo se responde `401 INVALID_CREDENTIALS` (igual que clave errónea o email inexistente, sin revelar el bloqueo) aunque la contraseña sea correcta; el bloqueo es por cuenta y complementa el límite por IP (S5).
 - **Limitación por IP** (RNF-SEG-008) en `/auth/login` y `/auth/password/forgot` (p. ej. 20/min por IP). Se cuenta en memoria porque hay una sola instancia (SA-08). La IP se toma de `X-Forwarded-For` solo a través de los proxies de confianza configurados.
 - **Recuperación** (RF-NUC-010): token de 256 bits, hash en BD, caduca en 1 h y es de un solo uso. La respuesta es siempre `202` para no revelar si el email existe.
 - **Contraseñas**: mínimo 10 caracteres y comprobación contra una lista local de contraseñas comunes. Argon2id. Nunca se escriben en logs ni en auditoría.

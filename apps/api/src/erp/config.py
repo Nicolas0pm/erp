@@ -28,7 +28,8 @@ class Settings(BaseSettings):
     login_max_attempts: int = Field(5, ge=1)
     login_lock_minutes: int = Field(15, ge=1)
     rate_limit_per_minute: int = Field(20, ge=1)
-    trusted_proxies: Annotated[list[str], NoDecode] = []
+    trusted_proxies: Annotated[list[str], NoDecode] = []  # IPs o redes CIDR del par TCP de confianza
+    trusted_proxy_hops: int = Field(0, ge=0, le=5)  # proxies de confianza delante de la app (0 = ninguno)
     cookie_secure: bool = False
 
     cors_origins: Annotated[list[str], NoDecode] = []

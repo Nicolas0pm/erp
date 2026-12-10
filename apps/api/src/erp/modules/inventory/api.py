@@ -143,7 +143,7 @@ def export_moves(
 @stock_router.get("/products/{product_id}/kardex", response_model=KardexOut, summary="Kardex de un producto")
 def get_kardex(
     product_id: uuid.UUID, p: StockView, warehouse_id: uuid.UUID | None = None, date_from: date | None = None,
-    date_to: date | None = None, page: Annotated[int, Query(ge=1)] = 1,
+    date_to: date | None = None, page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     page_size: Annotated[int, Query(ge=1, le=MAX_PAGE_SIZE)] = DEFAULT_PAGE_SIZE,
 ) -> KardexOut:  # fmt: skip
     return stock_svc.kardex(p, product_id, warehouse_id, date_from, date_to, page, page_size)

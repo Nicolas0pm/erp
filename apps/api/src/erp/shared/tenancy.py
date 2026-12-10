@@ -7,6 +7,8 @@ asi un acceso que olvida el filtro queda detectado en los tests en vez de filtra
 """
 
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any, cast
 
 from sqlalchemy import event, text
@@ -77,6 +79,21 @@ def _assign_company(session: Session, flush_context: Any, instances: Any) -> Non
             raise CrossTenantWrite(f"{type(obj).__name__}: company_id distinto de la empresa activa")
 
 
+@contextmanager
+def cross_tenant_writes(session: Session) -> Iterator[None]:
+    """Permite crear filas de otra empresa dentro del bloque (el llamador ya valido los permisos del actor)."""
+    ctx = get_ctx(session)
+    if ctx is None:
+        yield
+        return
+    prev = ctx.system
+    ctx.system = True
+    try:
+        yield
+    finally:
+        ctx.system = prev
+
+
 def install_tenancy() -> None:
     event.listen(Session, "do_orm_execute", _apply_filter)
     event.listen(Session, "before_flush", _assign_company)
@@ -92,4 +109,4 @@ def tenant_sql(company_id: uuid.UUID | None) -> dict[str, Any]:
     return {"company_id": company_id}
 
 
-__all__ = ["CrossTenantWrite", "TenantContextMissing", "install_tenancy", "tenant_sql", "text"]
+__all__ = ["CrossTenantWrite", "TenantContextMissing", "cross_tenant_writes", "install_tenancy", "tenant_sql", "text"]

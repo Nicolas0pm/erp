@@ -5,11 +5,12 @@ import uuid
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from erp.modules.core import authz
 from erp.modules.core.models import MembershipRole, Permission, Role, RolePermission
 from erp.modules.core.schemas import PermissionOut, RoleCreate, RoleOut, RoleUpdate
 from erp.shared import audit
 from erp.shared.dbutil import check_version, flush_checked
-from erp.shared.errors import conflict, not_found, unprocessable
+from erp.shared.errors import AppError, conflict, not_found, unprocessable
 from erp.shared.security import Principal
 
 
@@ -76,6 +77,7 @@ def create_role(p: Principal, data: RoleCreate) -> RoleOut:
     if data.copy_from_role_id:
         src = _load(db, data.copy_from_role_id)
         codes |= set(src.permission_codes)
+    authz.assert_can_grant(p.permissions, codes)  # no se concede lo que no se tiene (tambien al copiar)
     role = Role(name=data.name, description=data.description, is_system=False)
     role.permission_links = [RolePermission(company_id=p.active_company, permission_code=c) for c in sorted(codes)]
     db.add(role)
@@ -88,6 +90,8 @@ def update_role(p: Principal, role_id: uuid.UUID, data: RoleUpdate) -> RoleOut:
     db = p.db
     role = _load(db, role_id)
     check_version(role, data.version)
+    if role.id in authz.own_role_ids(p):
+        raise AppError(403, "CANNOT_EDIT_OWN_ROLES", "No puedes editar un rol que tienes asignado")
     if role.is_system and (data.permission_codes is not None or data.name is not None):
         raise conflict("SYSTEM_ROLE_READONLY", "Los roles de sistema no se modifican: crea una copia")
     if data.name is not None:
@@ -97,6 +101,7 @@ def update_role(p: Principal, role_id: uuid.UUID, data: RoleUpdate) -> RoleOut:
     if data.permission_codes is not None:
         new = _validate_codes(db, data.permission_codes)
         old = set(role.permission_codes)
+        authz.assert_can_grant(p.permissions, new - old)
         if new != old:
             for link in list(role.permission_links):
                 if link.permission_code not in new:

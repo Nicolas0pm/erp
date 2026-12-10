@@ -112,9 +112,10 @@ def test_logo_subida_validacion_y_descarga(admin_api: Api) -> None:
         == 422
     )
     clean = b'<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"><rect width="1" height="1"/></svg>'
+    # SVG ya no se admite ni limpio (S6)
     assert (
         admin_api.put(f"{API}/companies/current/logo", files={"file": ("l.svg", clean, "image/svg+xml")}).status_code
-        == 200
+        == 422
     )
     big = PNG + b"0" * (512 * 1024)
     r = admin_api.put(f"{API}/companies/current/logo", files={"file": ("big.png", big, "image/png")})

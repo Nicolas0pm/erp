@@ -366,6 +366,13 @@ def validate_delivery(p: Principal, did: uuid.UUID, version: int) -> DeliveryOut
     for dl in sorted(d.lines, key=lambda x: str(x.product_id)):
         rsv.consume(db, olines[dl.order_line_id], dl.quantity_base, d.warehouse_id)
         olines[dl.order_line_id].qty_delivered += dl.quantity
+    # R3: la reserva que no se ha podido consumir (otro almacen) o que ya no hace falta (linea entregada del todo)
+    # se libera; si no, quedaria reservado stock para siempre.
+    for ol_id in dict.fromkeys(dl.order_line_id for dl in d.lines):
+        ol = olines[ol_id]
+        cur = rsv.active_by_line(db, [ol.id]).get(ol.id)
+        if cur is not None and (cur.warehouse_id != d.warehouse_id or ol.qty_delivered >= ol.quantity):
+            rsv.release_line(db, ol)
     d.status = "validated"
     d.validated_at = utcnow()
     d.validated_by = p.user.id

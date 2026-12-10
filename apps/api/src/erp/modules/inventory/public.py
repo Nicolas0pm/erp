@@ -144,6 +144,12 @@ def record_move(db: Session, spec: MoveSpec) -> StockMove:
                 )
             ]
             raise AppError(409, "INSUFFICIENT_STOCK", "No hay existencias suficientes", errors=f) from exc
+        if state == "ERP30":
+            f = [FieldError(field=spec.field or "quantity", code="MUST_BE_GREATER", params={"gt": "0"})]
+            raise AppError(422, "VALIDATION_ERROR", "La cantidad del movimiento debe ser positiva", errors=f) from exc
+        if state in ("ERP31", "23503"):  # producto o almacen inexistente (la FK salta antes que el chequeo)
+            f = [FieldError(field=spec.field or "product_id", code="INVALID_REFERENCE")]
+            raise AppError(422, "VALIDATION_ERROR", "El producto no existe en la empresa", errors=f) from exc
         if state == "ERP32":
             f = [FieldError(field=spec.field or "product_id", code="PRODUCT_NOT_STORABLE")]
             raise AppError(422, "VALIDATION_ERROR", "El producto no es almacenable", errors=f) from exc
@@ -156,7 +162,22 @@ def record_move(db: Session, spec: MoveSpec) -> StockMove:
 def record_moves(db: Session, specs: Iterable[MoveSpec]) -> list[StockMove]:
     """Registra varios movimientos en orden estable de producto (evita interbloqueos entre transacciones)."""
     ordered = sorted(specs, key=lambda s: (str(s.product_id), str(s.warehouse_id)))
-    return [record_move(db, s) for s in ordered]
+    keep = _preload(db, ordered)  # referencias vivas: el mapa de identidad de SQLAlchemy es debil
+    out = [record_move(db, s) for s in ordered]
+    del keep
+    return out
+
+
+def _preload(db: Session, specs: Sequence[MoveSpec]) -> list[Any]:
+    """Carga de una vez los productos y almacenes del lote: `db.get` en `_emit_move` sale del mapa de identidad."""
+    pids = {s.product_id for s in specs}
+    wids = {s.warehouse_id for s in specs}
+    rows: list[Any] = []
+    if pids:
+        rows += db.execute(select(Product).where(Product.id.in_(pids))).scalars().all()
+    if wids:
+        rows += db.execute(select(Warehouse).where(Warehouse.id.in_(wids))).scalars().all()
+    return rows
 
 
 def _emit_move(db: Session, m: StockMove) -> None:

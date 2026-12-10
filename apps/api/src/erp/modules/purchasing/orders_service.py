@@ -310,7 +310,7 @@ def _has_children(db: Session, order_id: uuid.UUID) -> bool:
 
 def cancel_order(p: Principal, order_id: uuid.UUID, version: int, reason: str) -> PurchaseOrderOut:
     db = p.db
-    o = load_order(db, order_id)
+    o = load_order(db, order_id, lock=True)
     check_version(o, version)
     if o.status not in ("draft", "confirmed", "received_partial"):
         raise conflict("INVALID_STATE_TRANSITION", "La orden no se puede anular en su estado actual")
@@ -324,7 +324,7 @@ def cancel_order(p: Principal, order_id: uuid.UUID, version: int, reason: str) -
 
 def close_order(p: Principal, order_id: uuid.UUID, version: int, reason: str) -> PurchaseOrderOut:
     db = p.db
-    o = load_order(db, order_id)
+    o = load_order(db, order_id, lock=True)
     check_version(o, version)
     if o.status not in RECEIVABLE_STATES:
         raise conflict("INVALID_STATE_TRANSITION", "Solo se cierra una orden confirmada o recibida parcialmente")

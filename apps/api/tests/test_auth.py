@@ -61,10 +61,10 @@ def test_bloqueo_tras_5_fallos_y_desbloqueo_por_admin(client: Api, world: World,
             client.post(f"{API}/auth/login", json={"email": "ventas@a.test", "password": "incorrecta-123"}).status_code
             == 401
         )
-    # aun con la contrasena correcta responde 429 ACCOUNT_LOCKED + Retry-After
+    # aun con la contrasena correcta responde 401 generico (S5: no se revela el bloqueo)
     r = client.post(f"{API}/auth/login", json={"email": "ventas@a.test", "password": PASSWORD})
-    assert r.status_code == 429 and r.json()["code"] == "ACCOUNT_LOCKED"
-    assert int(r.headers["retry-after"]) > 0
+    assert r.status_code == 401 and r.json()["code"] == "INVALID_CREDENTIALS"
+    assert "retry-after" not in r.headers
     admin = Api(client.app, base_url="http://testserver", raise_server_exceptions=False)
     admin.login("admin@a.test")
     uid = db.execute(select(User.id).where(User.email == "ventas@a.test")).scalar_one()

@@ -49,8 +49,11 @@ cp .env.example .env                                     # ajusta lo que necesit
 | `.venv/bin/ruff check . && .venv/bin/ruff format --check .` | Lint y formato |
 | `.venv/bin/mypy src` | Tipos (strict) |
 | `.venv/bin/python -m erp.cli export-openapi -o openapi.json` | Regenera `openapi.json` (un test falla si esta desactualizado) |
+| `.venv/bin/python -m erp.cli create-admin` | Crea la empresa y el primer administrador (valido en `production`; ver docs/09 §9) |
 | `.venv/bin/python -m erp.cli sync-reference` | Re-sincroniza permisos y monedas (tambien se hace al arrancar) |
 | `.venv/bin/alembic upgrade head` | Aplica migraciones (usa `DATABASE_URL_DIRECT`, o `DATABASE_URL`) |
+
+Dependencias de runtime con versiones exactas: `requirements.lock` (lo usa el `Dockerfile`; ver docs/09 §13).
 
 ## Estructura
 
@@ -84,7 +87,7 @@ tests/           pytest contra PostgreSQL real (PGlite)
   sensibles enmascarados (`password_hash`, IBAN, logo). `audit.record()` para acciones explicitas.
 - **Sesion**: cookie `erp_session` HttpOnly, SameSite=Lax, Path=/api (Secure con `COOKIE_SECURE=true`); en la BD solo
   el SHA-256 del token. CSRF por doble envio con valor ligado a la sesion (HMAC). Inactividad 30 min (por empresa) y
-  tope absoluto de 12 h. 5 fallos -> bloqueo de 15 min (`429 ACCOUNT_LOCKED`).
+  tope absoluto de 12 h. 5 fallos -> bloqueo de 15 min; durante el bloqueo se responde `401 INVALID_CREDENTIALS` igual que ante una clave erronea (no se revela).
 - **Decimales**: importes, tasas y cantidades son `string` en JSON; un `number` se rechaza (422).
 - **Rutas**: todas declaran `require("...")`, `authenticated()` o `public`; el test `test_permissions.py` lo
   comprueba recorriendo el OpenAPI (sin sesion -> 401; sin permisos -> 403).

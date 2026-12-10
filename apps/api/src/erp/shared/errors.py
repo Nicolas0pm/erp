@@ -8,6 +8,8 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.orm.exc import StaleDataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 log = structlog.get_logger()
@@ -25,6 +27,9 @@ _TITLES: dict[int, str] = {
     500: "Error interno",
     503: "Servicio no disponible",
 }
+
+
+RETRYABLE_SQLSTATES = frozenset({"40P01", "40001"})
 
 
 class FieldError(BaseModel):
@@ -168,6 +173,27 @@ def install_error_handlers(app: FastAPI) -> None:
             exc.status_code, "BAD_REQUEST"
         )
         return _problem(request, exc.status_code, code, _TITLES.get(exc.status_code, "Error"))
+
+    @app.exception_handler(StaleDataError)
+    async def _stale(request: Request, exc: StaleDataError) -> JSONResponse:
+        # Otra transaccion modifico o borro la fila entre la lectura y la escritura (bloqueo optimista)
+        return _problem(request, 409, "VERSION_CONFLICT", "El registro ha cambiado desde que lo cargaste")
+
+    @app.exception_handler(DBAPIError)
+    async def _dbapi(request: Request, exc: DBAPIError) -> JSONResponse:
+        state = getattr(exc.orig, "sqlstate", None)
+        if state in RETRYABLE_SQLSTATES:  # 40P01 interbloqueo, 40001 fallo de serializacion
+            log.warning("concurrent_conflict", sqlstate=state, path=request.url.path)
+            resp = _problem(
+                request,
+                409,
+                "CONCURRENT_MODIFICATION",
+                "Otra operacion simultanea ha afectado a los mismos datos; reintenta",
+            )
+            resp.headers["Retry-After"] = "1"
+            return resp
+        log.error("database_error", exc_info=exc, path=request.url.path, sqlstate=state, level=logging.ERROR)
+        return _problem(request, 500, "INTERNAL_ERROR", "Ha ocurrido un error interno")
 
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:

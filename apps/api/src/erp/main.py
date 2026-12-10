@@ -21,6 +21,7 @@ from erp.modules.reporting.api import router as reporting_router
 from erp.modules.sales.api import router as sales_router
 from erp.modules.treasury.api import router as treasury_router
 from erp.shared.audit import install_audit
+from erp.shared.body_limit import BodyLimitMiddleware
 from erp.shared.db import get_engine, get_sessionmaker, reset_engine
 from erp.shared.errors import ProblemDetails, install_error_handlers
 from erp.shared.logging import configure_logging
@@ -104,6 +105,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
     if s.allowed_hosts and s.allowed_hosts != ["*"]:
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=s.allowed_hosts)
+    app.add_middleware(BodyLimitMiddleware)  # antes de autenticar; dentro de RequestMiddleware (X-Request-ID)
     app.add_middleware(RequestMiddleware)
 
     for r in (

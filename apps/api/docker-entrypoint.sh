@@ -16,5 +16,5 @@ fi
 # Un solo proceso: el limitador de intentos es en memoria y Render Free solo tiene 512 MB.
 exec uvicorn --factory erp.main:create_app \
   --host 0.0.0.0 --port "${PORT:-8000}" \
-  --no-access-log --no-server-header \
+  --no-access-log --no-server-header --no-proxy-headers \
   --timeout-graceful-shutdown 25

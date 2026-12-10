@@ -71,14 +71,15 @@ def dashboard(p: Principal) -> DashboardOut:
                 link="/sales/invoices",
             )
         )
-        overdue = exists().where(
-            SalesInvoiceInstallment.invoice_id == SalesInvoice.id,
-            SalesInvoiceInstallment.due_date < t,
-            SalesInvoiceInstallment.amount_residual > 0,
-        )
+        # Solo lo vencido: suma del pendiente de los vencimientos pasados (igual que customer_summary y aging)
         total = db.execute(
-            select(func.coalesce(func.sum(SalesInvoice.amount_residual), 0)).where(
-                SalesInvoice.status == "confirmed", SalesInvoice.invoice_type == "invoice", overdue
+            select(func.coalesce(func.sum(SalesInvoiceInstallment.amount_residual), 0))
+            .join(SalesInvoice, SalesInvoice.id == SalesInvoiceInstallment.invoice_id)
+            .where(
+                SalesInvoice.status == "confirmed",
+                SalesInvoice.invoice_type == "invoice",
+                SalesInvoiceInstallment.due_date < t,
+                SalesInvoiceInstallment.amount_residual > 0,
             )
         ).scalar_one()
         kpis.append(

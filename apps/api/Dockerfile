@@ -15,13 +15,14 @@ RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 WORKDIR /build
 
-# 1) Dependencias (capa cacheada mientras no cambie pyproject.toml)
-COPY pyproject.toml ./
-RUN python -c "import tomllib; print('\n'.join(tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']))" > requirements.txt \
- && pip install -r requirements.txt
+# 1) Dependencias EXACTAS del lockfile (reproducible; capa cacheada mientras no cambie requirements.lock).
+#    --no-deps: el lock ya incluye todo el cierre transitivo.
+COPY requirements.lock ./
+RUN pip install --no-deps -r requirements.lock
 
 # 2) Codigo de la aplicacion (sin dependencias: ya estan instaladas)
 COPY src ./src
+COPY pyproject.toml ./
 RUN pip install --no-deps .
 
 # ---------------------------------------------------------------- runtime

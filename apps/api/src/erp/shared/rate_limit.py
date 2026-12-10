@@ -36,14 +36,54 @@ class SlidingWindowLimiter:
 limiter = SlidingWindowLimiter()
 
 
+def _parse_ip(value: str) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:
+    try:
+        return ipaddress.ip_address(value.strip())
+    except ValueError:
+        return None
+
+
+def _is_trusted(value: str, trusted: list[str]) -> bool:
+    """`value` esta en la lista de proxies de confianza (IPs sueltas o redes CIDR)."""
+    ip = _parse_ip(value)
+    if ip is None:
+        return False
+    for entry in trusted:
+        try:
+            if ip in ipaddress.ip_network(entry.strip(), strict=False):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
 def client_ip(request: Request) -> str:
-    """IP del cliente; X-Forwarded-For solo si la conexion viene de un proxy de confianza."""
+    """IP del cliente. La app es la unica fuente (uvicorn corre con --no-proxy-headers).
+
+    X-Forwarded-For solo se usa si:
+    - `TRUSTED_PROXY_HOPS` = n > 0: la app esta detras de n proxies de confianza (p. ej. Vercel + Render = 2) y
+      el cliente es el n-esimo valor contando desde la derecha (lo que anade cada proxy; el resto lo controla
+      el atacante), o
+    - el par TCP esta en `TRUSTED_PROXIES` (IPs o CIDR): se recorre la cabecera de derecha a izquierda saltando
+      proxies de confianza y se toma la primera IP que no lo es.
+    """
     peer = request.client.host if request.client else "unknown"
-    trusted = get_settings().trusted_proxies
+    s = get_settings()
     xff = request.headers.get("x-forwarded-for")
-    if xff and peer in trusted:
-        # el ultimo valor lo anade el proxy de confianza
-        return xff.split(",")[-1].strip() or peer
+    if not xff:
+        return peer
+    parts = [p.strip() for p in xff.split(",") if p.strip()]
+    if not parts:
+        return peer
+    if s.trusted_proxy_hops > 0:
+        # cada proxy anade la IP de su par: con n proxies el cliente es el n-esimo valor desde la derecha
+        idx = len(parts) - s.trusted_proxy_hops
+        return parts[max(idx, 0)] if _parse_ip(parts[max(idx, 0)]) else peer
+    if s.trusted_proxies and _is_trusted(peer, s.trusted_proxies):
+        for part in reversed(parts):
+            if not _is_trusted(part, s.trusted_proxies):
+                return part if _parse_ip(part) else peer
+        return parts[0] if _parse_ip(parts[0]) else peer
     return peer
 
 

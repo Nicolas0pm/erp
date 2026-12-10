@@ -100,6 +100,17 @@ def release_order(db: Session, order: SalesOrder) -> None:
     db.flush()
 
 
+def release_line(db: Session, line: SalesOrderLine) -> None:
+    """Libera la reserva activa de una linea (devuelve lo reservado al disponible)."""
+    r = active_by_line(db, [line.id]).get(line.id)
+    if r is None:
+        return
+    level = lock_level(db, r.product_id, r.warehouse_id)
+    level.qty_reserved -= r.quantity
+    r.status = "released"
+    db.flush()
+
+
 def consume(db: Session, line: SalesOrderLine, qty_base: Decimal, warehouse_id: uuid.UUID) -> Decimal:
     """Consume reserva al validar un albaran; devuelve lo consumido (puede ser menos que qty_base)."""
     r = active_by_line(db, [line.id]).get(line.id)

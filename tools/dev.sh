@@ -27,7 +27,7 @@ wait_port $PORT_DB
 cd "$API"
 .venv/bin/alembic upgrade head 2>&1 | tail -n 2
 .venv/bin/python -m erp.cli seed-dev
-(setsid sh -c 'echo $$ >"'$DB'/api.pid"; exec .venv/bin/uvicorn --factory erp.main:create_app --host 127.0.0.1 --port '$PORT_API >"$DB/api.log" 2>&1 </dev/null &)
+(setsid sh -c 'echo $$ >"'$DB'/api.pid"; exec .venv/bin/uvicorn --factory erp.main:create_app --host 127.0.0.1 --port '$PORT_API' --no-proxy-headers' >"$DB/api.log" 2>&1 </dev/null &)
 wait_port $PORT_API
 echo "BD  : postgresql://127.0.0.1:$PORT_DB (datos en tools/dev-db/.pglite-data)"
 echo "API : http://127.0.0.1:$PORT_API/api/v1/health  (docs: /api/v1/docs)"

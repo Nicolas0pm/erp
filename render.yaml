@@ -46,6 +46,9 @@ services:
         value: "3"
       - key: DB_MAX_OVERFLOW
         value: "2"
+      # Vercel (rewrite) + Render: dos saltos de proxy de confianza (verificar en el despliegue real, docs/09 §6)
+      - key: TRUSTED_PROXY_HOPS
+        value: "2"
       # --- Sesion ---
       - key: SESSION_IDLE_MINUTES
         value: "30"

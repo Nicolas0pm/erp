@@ -263,6 +263,10 @@ def cancel_payment(p: Principal, pid: uuid.UUID, version: int, reason: str) -> P
         inv.amount_residual += a.amount
         restore_installments(inv, a.amount)
         refresh_payment_status(inv)
+        if pay.direction == "inbound":
+            from erp.modules.sales.invoices_service import apply_pending_credits
+
+            apply_pending_credits(db, p.user.id, inv)  # R5: compensa abonos que habian quedado a favor
     pay.status = "cancelled"
     pay.cancelled_at = utcnow()
     pay.cancelled_by = p.user.id

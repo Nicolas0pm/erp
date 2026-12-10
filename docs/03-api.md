@@ -15,10 +15,12 @@ Este documento es el **contrato de partida**. La fuente ejecutable será el Open
 - **Empresa**: implícita, la `active_company_id` de la sesión. Si se pide un recurso de otra empresa, la respuesta es `404 NOT_FOUND`.
 - **Permiso**: la columna "Permiso" indica el código que se exige. Sin él → `403 PERMISSION_DENIED`.
 - **Tipos**: `Decimal` = string decimal (`"12.50"`); `Date` = `YYYY-MM-DD`; `DateTime` = ISO 8601 UTC; `UUID` = string.
-- **Listados**: aceptan `page`, `page_size` (≤ 100), `sort`, `q` y los filtros indicados. Respuesta `Page<T>` = `{ items: T[], total: int, page: int, page_size: int }`.
+- **Listados**: aceptan `page` (1 a 100 000; fuera de rango → `422`), `page_size` (≤ 100), `sort`, `q` y los filtros indicados. Respuesta `Page<T>` = `{ items: T[], total: int, page: int, page_size: int }`.
 - **Exportar**: todo listado marcado con 📤 tiene `GET <ruta>/export` (CSV, mismos filtros, permiso `.export`; p. ej. `core.user.export` para `/users`).
 - **Concurrencia**: los `PATCH` y las acciones de estado sobre entidades con `version` exigen `{"version": n}` en el cuerpo → `409 VERSION_CONFLICT` si no coincide.
-- **Errores**: Problem Details (§6.5 de arquitectura). En cada endpoint solo se listan los códigos específicos. Siempre pueden darse 401, 403, 404, 422 y 429 según corresponda.
+- **Errores**: Problem Details (§6.5 de arquitectura). En cada endpoint solo se listan los códigos específicos. Siempre pueden darse 401, 403, 404, 413, 422 y 429 según corresponda.
+- **Tamaño del cuerpo**: máximo 1 MB en JSON y `MAX_UPLOAD_MB` (10 por defecto) en `multipart/form-data`; por encima → `413 PAYLOAD_TOO_LARGE`, antes de autenticar y también sin `Content-Length` (chunked).
+- **Concurrencia en BD**: una actualización que pierde la carrera con otra transacción (`StaleDataError`) devuelve `409 VERSION_CONFLICT`; un interbloqueo o fallo de serialización de PostgreSQL (`40P01`, `40001`) devuelve `409 CONCURRENT_MODIFICATION` con `Retry-After: 1` (el cliente puede reintentar).
 
 ### 0.1 Esquemas comunes
 
@@ -93,7 +95,7 @@ CommercialDocOut = CommercialDocIn & AuditStamp & {
 
 | Método y ruta | Permiso | Request | Response | Errores específicos |
 |---|---|---|---|---|
-| `POST /auth/login` 🔓 | — | `{ email, password }` | `200 MeOut` + cookies `erp_session`, `erp_csrf` | `401 INVALID_CREDENTIALS`, `429 ACCOUNT_LOCKED` (`Retry-After`), `429 TOO_MANY_ATTEMPTS` |
+| `POST /auth/login` 🔓 | — | `{ email, password }` | `200 MeOut` + cookies `erp_session`, `erp_csrf` | `401 INVALID_CREDENTIALS` (idéntica para email desconocido, clave errónea y cuenta bloqueada: no se revela el bloqueo; tras 5 fallos la cuenta rechaza el acceso 15 min aunque la clave sea correcta), `429 TOO_MANY_ATTEMPTS`. **Ya no se devuelve `429 ACCOUNT_LOCKED`** |
 | `POST /auth/logout` | sesión | — | `204` (borra cookies e invalida la sesión) | — |
 | `GET /auth/me` | sesión | — | `200 MeOut` | `401 SESSION_EXPIRED` |
 | `POST /auth/session/company` | sesión | `{ company_id }` | `200 MeOut` | `403 COMPANY_NOT_ALLOWED` |
@@ -119,15 +121,20 @@ MeOut {
 | Método y ruta | Permiso | Request | Response | Errores |
 |---|---|---|---|---|
 | `GET /users` 📤 | `core.user.view` (exportar: `core.user.export`) | filtros `q`, `is_active`, `role_id` | `Page<UserOut>` | |
-| `POST /users` | `core.user.create` | `UserCreate` | `201 UserOut` | `409 DUPLICATE` (email) |
+| `POST /users` | `core.user.create` | `UserCreate` | `201 UserOut` | `409 DUPLICATE` (email ya en **esta** empresa), `403 CANNOT_GRANT`. Si el email existe en otra empresa no se revela: se añade la membresía con los roles pedidos (sin tocar clave ni nombre del usuario) y se responde igual que un alta nueva |
 | `GET /users/{id}` | `core.user.view` | — | `UserOut` | |
-| `PATCH /users/{id}` | `core.user.edit` | `{ version, name?, email?, locale? }` | `UserOut` | `409 DUPLICATE` |
-| `POST /users/{id}/deactivate` | `core.user.edit` | `{ version }` | `UserOut` (invalida sesiones) | `409 CANNOT_DEACTIVATE_SELF` |
-| `POST /users/{id}/activate` | `core.user.edit` | `{ version }` | `UserOut` | |
+| `PATCH /users/{id}` | `core.user.edit` | `{ version, name?, email?, locale? }` | `UserOut` | `409 DUPLICATE`; cambiar `email` exige dominar al usuario (ver abajo): `403 USER_IN_OTHER_COMPANY`, `403 TARGET_MORE_PRIVILEGED` |
+| `POST /users/{id}/deactivate` | `core.user.edit` | `{ version }` | `UserOut` (invalida sesiones) | `409 CANNOT_DEACTIVATE_SELF`, `403 USER_IN_OTHER_COMPANY`, `403 TARGET_MORE_PRIVILEGED` |
+| `POST /users/{id}/activate` | `core.user.edit` | `{ version }` | `UserOut` | `403 USER_IN_OTHER_COMPANY`, `403 TARGET_MORE_PRIVILEGED` |
 | `POST /users/{id}/unlock` | `core.user.edit` | — | `204` | |
-| `POST /users/{id}/password-reset` | `core.user.edit` | `{ send_email: boolean }` | `200 { reset_url: string\|null }` (URL solo si `send_email=false`; se muestra una vez) | `409 SMTP_NOT_CONFIGURED` si `send_email=true` y no hay SMTP |
-| `PUT /users/{id}/company-roles` | `core.role.edit` | `{ assignments: { company_id, role_ids: UUID[], is_default: bool }[] }` | `UserOut` | `422 ROLE_NOT_IN_COMPANY` |
+| `POST /users/{id}/password-reset` | `core.user.edit` | `{ send_email: boolean }` | `200 { reset_url: string\|null }` (URL solo si `send_email=false` **y no hay SMTP configurado**; con SMTP el enlace siempre se envía por correo al usuario y `reset_url` es `null`) | `409 SMTP_NOT_CONFIGURED` si `send_email=true` y no hay SMTP, `403 USER_IN_OTHER_COMPANY`, `403 TARGET_MORE_PRIVILEGED` |
+| `PUT /users/{id}/company-roles` | `core.role.edit` | `{ assignments: { company_id, role_ids: UUID[], is_default: bool }[] }` | `UserOut` | `422 ROLE_NOT_IN_COMPANY`, `403 CANNOT_GRANT`, `403 COMPANY_NOT_ALLOWED`. Puede asignar empresas distintas de la activa si el actor es miembro de ellas con `core.role.edit` |
 | `DELETE /users/{id}` | `core.user.edit` | — | `204` | `409 HAS_DEPENDENCIES` (tiene historial → solo desactivar) |
+
+**Delegación de permisos (auditoría S1/S2).** Nadie concede ni toca más de lo que tiene:
+- *Dominar al usuario*: restablecer contraseña, cambiar email y (des)activar afectan a la cuenta en **todas** sus empresas. El actor debe tener `core.user.edit` en cada empresa activa del usuario y permisos efectivos que incluyan los del usuario en cada una; si no, `403 USER_IN_OTHER_COMPANY` (falta `core.user.edit` en alguna empresa del usuario) o `403 TARGET_MORE_PRIVILEGED`. Sobre uno mismo no se exige. La auditoría se registra también en las demás empresas del usuario.
+- *No se concede lo que no se tiene*: al crear, editar o copiar (`copy_from_role_id`) un rol, y al asignar **o retirar** roles de un usuario, todos los permisos implicados deben estar en los del actor → `403 CANNOT_GRANT` (`codes[]` lista los permisos que faltan).
+- `PATCH /roles/{id}` sobre un rol que el actor tiene asignado → `403 CANNOT_EDIT_OWN_ROLES`.
 
 ```ts
 UserCreate { email, name, password?: string /* si falta: se genera enlace de alta */,
@@ -155,8 +162,8 @@ UserOut { id, email, name, is_active, locked_until: DateTime|null, last_login_at
 |---|---|---|---|---|
 | `GET /companies/current` | sesión | — | `CompanyOut` | |
 | `PATCH /companies/current` | `core.company.edit` | `CompanyUpdate` | `CompanyOut` | `422 CURRENCY_LOCKED` (no se cambia la moneda base si hay documentos) |
-| `PUT /companies/current/logo` | `core.company.edit` | `multipart/form-data` `file` (PNG/JPEG/SVG saneado, ≤ 512 KB) | `200 { logo_url }` | `413 PAYLOAD_TOO_LARGE`, `422 UNSUPPORTED_FILE_TYPE` |
-| `GET /companies/current/logo` | sesión | — | binario de imagen | |
+| `PUT /companies/current/logo` | `core.company.edit` | `multipart/form-data` `file` (solo PNG o JPEG válidos y completos, ≤ 512 KB; **SVG ya no se admite**) | `200 { logo_url }` | `413 PAYLOAD_TOO_LARGE`, `422 UNSUPPORTED_FILE_TYPE` |
+| `GET /companies/current/logo` | sesión | — | binario de imagen (`Content-Disposition: inline; filename="logo.png"`; un SVG heredado se sirve como `attachment`) | |
 | `GET /companies/current/settings` | sesión | — | `SettingsOut` | |
 | `PATCH /companies/current/settings` | `core.company.edit` | `SettingsUpdate` | `SettingsOut` | |
 | `GET /fiscal-years` | `core.company.view` | — | `FiscalYearOut[]` | |
@@ -265,7 +272,7 @@ PartnerListItem { id, code, name, tax_id, city, email, phone, is_active }
 ```ts
 ProductIn { sku: string, name, description?, type: "storable"|"consumable"|"service",
             category_id?: UUID, uom_id: UUID, purchase_uom_id?: UUID,
-            sale_price: Decimal, standard_cost: Decimal /* coste inicial sin stock */,
+            sale_price: Decimal, standard_cost: Decimal /* coste inicial sin stock; en ProductOut es null sin `masterdata.product.view_cost` */,
             barcode?: string, sale_tax_ids: UUID[], purchase_tax_ids: UUID[], notes? }
 ProductOut = ProductIn & AuditStamp & { id, is_active, image_url, avg_cost: Decimal /* si permiso */,
              stock_summary?: { on_hand, reserved, available, incoming }, version }
@@ -395,6 +402,8 @@ AdjustmentIn { warehouse_id, date, reason: string /* obligatorio, ≥ 3 caracter
 
 `OrderOut = CommercialDocOut & { warehouse: {id, code, name}, promised_date, quote_id, delivery_status, invoice_status, lines: (DocumentLineOut & { qty_delivered, qty_invoiced, qty_reserved, quote_line_id })[] }`
 
+`delivery_status`: los servicios no se entregan, así que cuentan como entregados; un pedido solo de servicios nace `delivered` y no aparece en `orders_pending_delivery` (decisión B3). **`line_total` es informativo**: con `tax_rounding='document'` la suma de `line_total` puede diferir en 1 céntimo del total del documento (manda el total y el desglose de impuestos; con `'line'` sí cuadra) (decisión B1).
+
 ### 4.3 Albaranes (RF-VEN-006)
 
 | Método y ruta | Permiso | Request | Response | Errores |
@@ -417,10 +426,10 @@ AdjustmentIn { warehouse_id, date, reason: string /* obligatorio, ≥ 3 caracter
 | `POST /sales/invoices` | `sales.invoice.create` | `CommercialDocIn & { series_id?, due_date_override?: Date }` (factura directa, RF-VEN-008) | `201 InvoiceOut` (`draft`, sin número) | `422` de validación como en presupuestos |
 | `POST /sales/invoices/generate` | `sales.invoice.create` | `InvoiceGenerateIn` | `201 InvoiceOut[]` (un borrador por cliente si `group_by_customer`) | `409 NOTHING_TO_INVOICE`, `422 MIXED_CUSTOMERS` (si no se agrupa), `422 QUANTITY_EXCEEDS_PENDING` |
 | `GET /sales/invoices/{id}` | `…view` | — | `InvoiceOut` | |
-| `PATCH /sales/invoices/{id}` | `…edit` | parcial + `version` | | `409 INVOICE_IMMUTABLE` si está confirmada |
+| `PATCH /sales/invoices/{id}` | `…edit` | parcial + `version` | | `409 INVOICE_IMMUTABLE` si está confirmada. En una rectificativa en borrador solo cambian cantidad y precio (≤ original): `422 CREDIT_TERMS_CHANGED` (producto, unidad, descuento, impuestos o `prices_include_tax`), `422 CREDIT_EXCEEDS_INVOICED` (precio), `422 CREDIT_LINE_WITHOUT_ORIGIN` (línea nueva), `422 CREDIT_DATE_BEFORE_ORIGINAL` |
 | `DELETE /sales/invoices/{id}` | `…edit` | — | `204` (solo `draft`; libera las cantidades facturadas de pedidos y albaranes) | `409 INVOICE_IMMUTABLE` |
 | `POST /sales/invoices/{id}/confirm` | `sales.invoice.approve` | `{ version }` | `InvoiceOut` (`confirmed`, `number`, instantánea, vencimientos y evento `SalesInvoiceConfirmed`) | `409 DATE_BEFORE_LAST_INVOICE`, `409 FISCAL_YEAR_CLOSED`, `409 NO_FISCAL_YEAR`, `422 EMPTY_INVOICE`, `422 QUANTITY_EXCEEDS_PENDING` |
-| `POST /sales/invoices/{id}/credit-note` | `sales.invoice.create` | `{ reason: string, mode: "full"\|"partial", lines?: { invoice_line_id, quantity: Decimal, unit_price?: Decimal }[] }` | `201 InvoiceOut` (`type=credit_note`, `draft`, `rectified_invoice_id`) | `409 INVOICE_NOT_CONFIRMED`, `422 CREDIT_EXCEEDS_INVOICED` |
+| `POST /sales/invoices/{id}/credit-note` | `sales.invoice.create` | `{ reason: string, mode: "full"\|"partial", lines?: { invoice_line_id, quantity: Decimal, unit_price?: Decimal }[] }` | `201 InvoiceOut` (`type=credit_note`, `draft`, `rectified_invoice_id`) | `409 INVOICE_NOT_CONFIRMED`, `422 CREDIT_EXCEEDS_INVOICED` (cantidad, `unit_price` > original, o importe acumulado abonado por línea > importe original; se revalida al confirmar). Producto, descuento e impuestos se heredan de la línea original. La fecha de la rectificativa no puede ser anterior a la de la factura (`422 CREDIT_DATE_BEFORE_ORIGINAL`). Si la original ya estaba cobrada el abono queda como saldo a favor y se compensa automáticamente si después se anula el cobro |
 | `GET /sales/invoices/{id}/payments` | `…view` | — | `{ payment: RelatedDocRef, amount, date }[]` | |
 | `GET /sales/invoices/{id}/pdf` | `…view` | — | PDF (borrador con marca de agua "BORRADOR") | |
 
@@ -536,6 +545,7 @@ KpiOut { key: "sales_month" | "overdue_receivables" | "orders_pending_delivery" 
 ```
 - `sales_month`: suma de bases de facturas y rectificativas confirmadas del mes en curso frente al mes anterior (permiso `sales.invoice.view`).
 - `overdue_receivables`: Σ `amount_residual` de facturas de venta con `payment_status = overdue` (`sales.invoice.view`).
+- `overdue_receivables`: suma del `amount_residual` de los **vencimientos vencidos** (no del pendiente de la factura entera), igual que el resumen del cliente y la antigüedad de saldos.
 - `orders_pending_delivery`: número de pedidos `confirmed` con `delivery_status ≠ delivered` (`sales.order.view` o `inventory.stock.view`).
 - `products_below_min`: el stock mínimo (RF-INV-011) llega en F2. Mientras tanto, en F1 cuenta los productos almacenables activos con disponible ≤ 0 en algún almacén (`definition_key = kpi.products_without_stock`). En F2 pasa a "disponible < mínimo" según las reglas de reposición (`inventory.stock.view`). Decisión para el usuario (ver ADR-021).
 

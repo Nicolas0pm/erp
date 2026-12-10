@@ -103,7 +103,7 @@ class PartnerFields(StrictIn):
     tax_id: Annotated[str, Field(max_length=40)] | None = None
     email: OptEmail | None = None
     phone: Annotated[str, Field(max_length=40)] | None = None
-    website: Annotated[str, Field(max_length=200)] | None = None
+    website: Annotated[str, Field(max_length=200, pattern=r"^https?://\S+$")] | None = None
     currency_code: CurrencyCode | None = None
     customer_payment_term_id: uuid.UUID | None = None
     customer_payment_method_id: uuid.UUID | None = None
@@ -146,7 +146,7 @@ class PartnerPatch(StrictIn):
     tax_id: Annotated[str, Field(max_length=40)] | None = None
     email: OptEmail | None = None
     phone: Annotated[str, Field(max_length=40)] | None = None
-    website: Annotated[str, Field(max_length=200)] | None = None
+    website: Annotated[str, Field(max_length=200, pattern=r"^https?://\S+$")] | None = None
     currency_code: CurrencyCode | None = None
     customer_payment_term_id: uuid.UUID | None = None
     customer_payment_method_id: uuid.UUID | None = None
@@ -287,7 +287,7 @@ class ProductOut(AuditStamp):
     uom_id: uuid.UUID
     purchase_uom_id: uuid.UUID | None
     sale_price: DecimalStr
-    standard_cost: DecimalStr
+    standard_cost: DecimalStr | None
     barcode: str | None
     sale_tax_ids: list[uuid.UUID]
     purchase_tax_ids: list[uuid.UUID]

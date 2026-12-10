@@ -159,7 +159,8 @@ def test_openapi_exportado_esta_al_dia_y_es_consumible(client: Api) -> None:
     for name in ("ProductOut", "TaxOut", "RateOut", "PaymentTermLineOut", "UomOut"):
         for field, prop in schemas[name]["properties"].items():
             if field in {"sale_price", "standard_cost", "rate", "percent", "ratio", "rounding"}:
-                assert prop.get("type") == "string", (name, field, prop)
+                kinds = {prop.get("type")} | {x.get("type") for x in prop.get("anyOf", [])}
+                assert "string" in kinds and "number" not in kinds, (name, field, prop)  # puede ser nullable (S3)
     assert "ProblemDetails" in schemas
     login = spec["paths"]["/api/v1/auth/login"]["post"]
     assert login["responses"]["401"]["content"]["application/json"]["schema"]["$ref"].endswith("ProblemDetails")

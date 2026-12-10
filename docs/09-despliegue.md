@@ -117,12 +117,12 @@ Revisado leyendo `apps/api/src/erp/shared/security.py`, `config.py`, `main.py`, 
 | Cookie `erp_csrf` | Legible por JS, `Path=/`, `SameSite=Lax`. La SPA la copia a la cabecera `X-CSRF-Token` (doble envío, HMAC ligado a la sesión). Todo es del mismo sitio, así que `Lax` basta. | - |
 | CORS | Con mismo origen no hay CORS. Si `CORS_ORIGINS` está vacío, la API ni monta el middleware. | **`CORS_ORIGINS` sin definir** (no pongas la URL de Vercel) |
 | `ALLOWED_HOSTS` | `TrustedHostMiddleware` solo si no es `*`. Render enruta por `Host`, así que el tráfico que llega desde Vercel lleva `*.onrender.com`; las comprobaciones de salud de Render podrían usar otro `Host` (no verificado). | `*` en el primer despliegue. Opcional, después de verificar que el despliegue sigue sano: `erp-api-xxxx.onrender.com` |
-| `TRUSTED_PROXIES` | `client_ip()` compara la IP del par TCP **por igualdad exacta** (no admite CIDR) y, si coincide, toma el **último** valor de `X-Forwarded-For`. El par TCP en Render es un proxy interno cuya IP no es fija ni conocida, y el último valor de `X-Forwarded-For` no sería el visitante. | **Sin definir (vacío)**. Es lo seguro: no se puede falsificar |
+| `TRUSTED_PROXIES` / `TRUSTED_PROXY_HOPS` | uvicorn arranca con `--no-proxy-headers` (`docker-entrypoint.sh`, `tools/dev.sh`): la app es la **única** fuente de la IP del cliente (`client_ip()`). `TRUSTED_PROXIES` admite IPs y redes CIDR: si el par TCP está en la lista se recorre `X-Forwarded-For` de derecha a izquierda saltando proxies de confianza. `TRUSTED_PROXY_HOPS=n` indica cuántos proxies de confianza hay delante de la app: el cliente es el n-ésimo valor de `X-Forwarded-For` contando desde la derecha (lo que añade cada proxy; lo anterior lo controla el atacante). El par TCP en Render no tiene IP fija, por eso se usan saltos y no CIDR. | **`TRUSTED_PROXY_HOPS=2`** (Vercel + Render) y `TRUSTED_PROXIES` vacío |
 | Cabeceras de seguridad | `vercel.json` aplica la CSP y demás a todo salvo `/api/*`; la API añade las suyas (`nosniff`, HSTS, `frame-ancestors 'none'`, `Cache-Control: no-store`). Se excluye `/api` de la CSP de Vercel para no romper la visualización de PDF. | - |
 | Caché | Vercel puede cachear respuestas de orígenes externos si traen `Cache-Control`; la API envía `no-store` y además `vercel.json` desactiva la caché de rewrites en `/api/*` (`x-vercel-enable-rewrite-caching: 0`). | - |
 | Tiempo máximo | 120 s para peticiones proxied ([Vercel, límites](https://vercel.com/docs/limits)); cubre el arranque en frío de Render (~1 min). | - |
 
-**Consecuencia de dejar `TRUSTED_PROXIES` vacío** (limitación conocida, ver pendientes de backend en la sección 13): la IP que ve la API es la del proxy de Render, igual para todos los visitantes. El límite de intentos de `/auth/login` (`RATE_LIMIT_PER_MINUTE=20`) se comparte entre todos los usuarios en vez de ser por IP, y la IP guardada en `audit_log` no es la del visitante. El bloqueo por cuenta (5 fallos, 15 min) sí funciona. Para una demo/uso personal es aceptable.
+**Valor recomendado: `TRUSTED_PROXY_HOPS=2`.** Vercel añade la IP del visitante a `X-Forwarded-For` y Render añade la de Vercel: la cabecera llega como `visitante, ip_de_vercel` y el cliente es el 2.º valor desde la derecha. Un visitante que falsifique la cabecera solo añade valores a la izquierda, que se ignoran. **Verifícalo tras el primer despliegue** (no se ha probado contra Vercel/Render): haz un login fallido y comprueba en `audit_log.ip` que aparece tu IP pública y no una IP de Render/Vercel; si aparece la de Vercel, baja a `TRUSTED_PROXY_HOPS=1`; si es privada de Render, el rewrite no está pasando la cabecera: déjalo en `0`. Con `0`/vacío la IP que ve la API es la del proxy (límite de login compartido por todos y `audit_log.ip` poco útil), que es lo seguro cuando no se ha verificado. No pongas un valor mayor que el número real de proxies: el visitante podría elegir su propia IP.
 
 CSP aplicada (RC-17, `docs/02-arquitectura.md` §7.4): `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests`. Comprobado contra `apps/web/dist/index.html`: no hay scripts en línea; la fuente Inter está autoalojada (`@fontsource-variable/inter`). `img-src data: blob:` es una holgura para iconos/logos incrustados; si no los usas, quítala. Si la consola del navegador muestra violaciones de CSP, **no** relajes `script-src`: avisa.
 
@@ -168,13 +168,14 @@ Nunca se guardan valores reales en el repositorio (`.env` está en `.gitignore`;
 | `COOKIE_SECURE` | no | `render.yaml` | `true` |
 | `LOG_LEVEL` | no | `render.yaml` | `INFO` |
 | `EXPOSE_OPENAPI` | no | `render.yaml` | `false` (pon `true` solo para depurar) |
-| `RUN_MIGRATIONS` | no | `render.yaml` | `true` (o `false` si migras con `migrate.yml`) |
+| `RUN_MIGRATIONS` | no | `render.yaml` (también en `apps/api/.env.example`) | `true` (o `false` si migras con `migrate.yml`) |
 | `SECRET_KEY` | **sí** | Render lo genera (`generateValue`) | no la copies a ningún sitio; cambiarla cierra todas las sesiones |
 | `DATABASE_URL` | **sí** | panel de Render (te la pide el Blueprint) | `postgresql+psycopg://erp_app:CLAVE@ep-xxx-pooler.eu-central-1.aws.neon.tech/neondb?sslmode=require` |
 | `DATABASE_URL_DIRECT` | **sí** | panel de Render | `postgresql+psycopg://neondb_owner:CLAVE@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require` |
 | `APP_BASE_URL` | no | panel de Render | `https://erp-xxxx.vercel.app` |
 | `ALLOWED_HOSTS` | no | `render.yaml` | `*` (ver sección 6) |
-| `TRUSTED_PROXIES` | no | **sin definir** | vacío (ver sección 6) |
+| `TRUSTED_PROXIES` | no | **sin definir** | vacío; admite IPs y CIDR (ver sección 6) |
+| `TRUSTED_PROXY_HOPS` | no | panel de Render | `2` (Vercel + Render); `0` si no lo has verificado (ver sección 6) |
 | `CORS_ORIGINS` | no | **sin definir** | vacío: mismo origen |
 | `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` | no | `render.yaml` | `3` / `2` |
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_HOURS` | no | `render.yaml` | `30` / `12` |
@@ -209,17 +210,29 @@ No hacen falta `RENDER_DEPLOY_HOOK` ni `CRON_SECRET` (mencionados en `docs/02` �
 
 ## 9. Primer arranque: crear empresa y administrador (sin datos demo)
 
-**Pendiente de backend.** Hoy `python -m erp.cli` solo tiene `seed-dev` (datos demo; se niega a correr con `ENVIRONMENT=production`), `sync-reference` y `export-openapi`. `POST /api/v1/companies` exige un usuario con `core.company.create`, y ese usuario aún no existe en una BD vacía. Es decir: **no hay forma soportada de crear el primer administrador en producción**. No uses `seed-dev` contra Neon: crearía `admin@demo.erp.local` con una contraseña conocida.
+`python -m erp.cli create-admin` crea, en una BD vacía y con `ENVIRONMENT=production` si hace falta: la empresa, sus ajustes, el ejercicio y las series, los permisos, los roles de sistema (Admin, Gerente, Ventas...) y el usuario administrador con rol Admin. **No uses `seed-dev` contra Neon** (crearía `admin@demo.erp.local` con una contraseña conocida; además se niega a correr en `production`).
 
-Lo que necesita el backend (propuesta, para quien lo implemente): `python -m erp.cli create-admin --email ... --company-legal-name ... --tax-id ... [--base-currency EUR]`, que:
-- lea la contraseña de una variable (`ADMIN_PASSWORD`) o por prompt, y la valide con la política existente;
-- llame a `create_company(...)` y cree el usuario administrador global con rol Admin;
-- se niegue a ejecutarse si ya hay usuarios (idempotencia) y nunca imprima la contraseña.
+Render Free no ofrece shell ni SSH ([Render, SSH](https://render.com/docs/ssh)): se ejecuta **desde tu equipo**, con el venv de `apps/api` y `DATABASE_URL_DIRECT` apuntando a Neon (rol propietario), **solo cuando tú lo decidas** y después de que las migraciones estén aplicadas (el primer despliegue con `RUN_MIGRATIONS=true`, o `alembic upgrade head` a mano):
 
-Cómo se ejecutaría (Render Free no ofrece shell ni SSH, [Render, SSH](https://render.com/docs/ssh)): desde tu equipo, con el entorno de `apps/api` y `DATABASE_URL_DIRECT` apuntando a Neon, **solo cuando tú lo decidas**:
 ```bash
-cd apps/api && .venv/bin/python -m erp.cli create-admin ...   # comando por implementar
+cd apps/api
+export DATABASE_URL_DIRECT="postgresql+psycopg://neondb_owner:CLAVE@ep-xxx.eu-central-1.aws.neon.tech/neondb?sslmode=require"
+export ENVIRONMENT=production COOKIE_SECURE=true SECRET_KEY="valor-cualquiera-de-32-o-mas-caracteres-............"
+# Opcion A: contrasena por variable de entorno (nunca como argumento: se veria en `ps` y en el historial)
+read -rs ADMIN_PASSWORD && export ADMIN_PASSWORD
+.venv/bin/python -m erp.cli create-admin --email tu@correo.es --name "Tu Nombre" \
+    --company-name "Mi Empresa S.L." --tax-id B12345674 --base-currency EUR
+# Opcion B: sin contrasena -> imprime un enlace de alta (caduca en 1 hora; APP_BASE_URL debe ser la URL de Vercel)
+APP_BASE_URL=https://erp-xxxx.vercel.app .venv/bin/python -m erp.cli create-admin ... --no-password
+# Opcion C: interactivo (en una terminal pregunta lo que falte y pide la contrasena con getpass)
+.venv/bin/python -m erp.cli create-admin
 ```
+
+Notas:
+- `create-admin` se conecta con `DATABASE_URL_DIRECT` (propietario, sin pooler) si está definida y, si no, con `DATABASE_URL`. Usa el rol propietario: crea empresa, roles y permisos fuera de una petición de la API. `SECRET_KEY` y `COOKIE_SECURE` solo hacen falta para que `ENVIRONMENT=production` pase la validación de configuración; el CLI no firma nada con ellos.
+- Datos por flags o por variables: `ADMIN_EMAIL`, `ADMIN_NAME`, `COMPANY_NAME`, `COMPANY_TAX_ID`, `COMPANY_CURRENCY`; la contraseña, por `ADMIN_PASSWORD` (o la variable que indiques con `--password-env`). Se valida con la política de contraseñas (≥ 10 caracteres, no común) y **nunca se imprime ni se registra**.
+- **Idempotente**: si el usuario y la empresa (por NIF) ya existen no cambia nada ("sin cambios") y no toca la contraseña existente. Si la empresa existe y el usuario no, lo crea y lo añade como Admin; si el usuario existe y la empresa no, crea la empresa con él como Admin.
+- Después entra en la web con ese email, cambia lo que quieras desde *Empresa* y crea el resto de usuarios desde *Usuarios*.
 
 ## 10. Verificación final (checklist)
 
@@ -276,15 +289,14 @@ Validado en local (2026-12-09):
 - **El `Dockerfile` no se ha construido**: este equipo no tiene Docker (no se ha intentado instalarlo). El job `docker` de `ci.yml` lo construirá en el primer push; hasta entonces es una incógnita (en particular, el nombre exacto de los paquetes Debian de WeasyPrint en `python:3.13.18-slim-trixie`).
 - Los workflows no se han ejecutado en GitHub (`backup.yml` necesita Neon real; `pg_dump`, `age` y `psql` no están instalados aquí).
 - Nada contra Vercel, Render ni Neon: el comportamiento de cookies/CSRF a través del rewrite está deducido del código y de la documentación, no medido.
-- No hay `requirements.txt` con versiones fijadas ni lockfile de Python: la imagen instala las últimas versiones compatibles con `pyproject.toml` en cada build (reproducibilidad parcial). Recomendado: generar un lock (`pip-tools` o `uv`) antes de un uso serio.
+- Lockfile de Python: `apps/api/requirements.lock` fija las versiones exactas de las dependencias de runtime (cierre transitivo) y el `Dockerfile` las instala con `--no-deps`. Se generó con Python 3.14 (el del entorno de desarrollo) y se comprobó que instala en un venv limpio y que el paquete importa y exporta el OpenAPI; la imagen usa Python 3.13, que **no se ha probado** (no hay Docker en este entorno): si algún paquete no tuviera rueda para 3.13, regenera el lock con 3.13. Para regenerarlo tras cambiar dependencias: instalar en un venv limpio `pip install -e ".[dev]"` y volcar el cierre de `[project].dependencies` (ver cabecera del archivo); revisa el diff antes de desplegar.
 
 ## 14. Pendientes que dependen del backend
 
-1. **Primer administrador y empresa en producción**: comando `erp.cli create-admin` (sección 9). Bloqueante para usar la app desplegada.
-2. **IP real del cliente tras Vercel + Render**: `TRUSTED_PROXIES` solo admite IPs exactas y toma el último valor de `X-Forwarded-For`. Vercel envía la IP del visitante en `x-forwarded-for` ([Vercel, rewrites](https://vercel.com/docs/routing/rewrites)), pero hay un salto más (Render). Propuesta: aceptar CIDR o un número de saltos de confianza (`TRUSTED_PROXY_HOPS`) para el límite de intentos y la auditoría. Hasta entonces el límite de login es global.
+1. ~~Primer administrador y empresa en producción~~: hecho, `erp.cli create-admin` (sección 9).
+2. ~~IP real del cliente tras Vercel + Render~~: hecho en código (`TRUSTED_PROXY_HOPS`, CIDR en `TRUSTED_PROXIES`, uvicorn con `--no-proxy-headers`). Falta **verificar el valor `2` contra el despliegue real** (sección 6).
 3. **Opcional - restringir el origen a Vercel**: cabecera secreta que Vercel añade en el rewrite y que la API exige (recomendado en la documentación de Vercel, apartado *Restricting your origin to Vercel traffic*). Hoy la API también es accesible directamente en `*.onrender.com` (con CORS cerrado, pero sin esa barrera).
-4. `.env.example` de `apps/api` no menciona `RUN_MIGRATIONS` (solo la usa el contenedor) ni `DB_POOL_SIZE=3` recomendado en producción; no se ha tocado para no interferir con otros agentes.
-5. Sin lockfile de dependencias de Python (ver sección 13).
+4. ~~`RUN_MIGRATIONS` en `.env.example`~~ y ~~lockfile de Python~~: hechos (`apps/api/.env.example`, `apps/api/requirements.lock`).
 6. Archivo de auditoría exportada (ADR-026, RC-40): `fn_audit_detach_old_partitions` existe, pero el procedimiento de exportación a Assets de GitHub Release no está automatizado. No hace falta hasta que existan particiones de más de 12 meses.
 
 ## 15. Plan B gratuito (documentado, no montado; RC-08)

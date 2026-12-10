@@ -951,7 +951,7 @@ Restricciones de tabla:
 
 #### `products`
 
-`type` ∈ storable/consumable/service; solo los almacenables admiten movimientos (trigger `fn_check_stock_move`). Dos índices trigram (`gin_trgm_ops`) sirven a la búsqueda `q` (R-12). `standard_cost` es el coste inicial; el coste vigente vive en `product_costs`.
+`type` ∈ storable/consumable/service; solo los almacenables admiten movimientos (trigger `fn_check_stock_move`). Dos índices trigram (`gin_trgm_ops`) sirven a la búsqueda `q` (R-12). `standard_cost` es el coste inicial; el coste vigente vive en `product_costs`. La columna sigue siendo `NOT NULL`: el API lo devuelve `null` a quien no tiene `masterdata.product.view_cost` (revision S3). Esa revision no cambia el esquema (sin migraciones nuevas).
 
 | Columna | Tipo | Null | Default | PK / FK / CHECK |
 |---|---|---|---|---|

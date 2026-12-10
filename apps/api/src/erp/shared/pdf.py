@@ -34,10 +34,11 @@ def _qty(v: Any) -> str:
 
 
 def render_pdf(context: dict[str, Any], locale: str = "es") -> bytes:
-    from weasyprint import HTML  # import perezoso: carga las librerias nativas solo al usarlo
+    from weasyprint import HTML, URLFetcher  # import perezoso: carga las librerias nativas solo al usarlo
 
     env = Environment(loader=FileSystemLoader(TEMPLATES), autoescape=select_autoescape(["html"]))
     env.filters["money"] = _money
     env.filters["qty"] = _qty
     html = env.get_template("document.html").render(t=TEXTS[locale], **context)
-    return bytes(HTML(string=html).write_pdf())
+    # Defensa en profundidad: ningun recurso externo (file://, http://...) se carga al renderizar; solo data:
+    return bytes(HTML(string=html, url_fetcher=URLFetcher(allowed_protocols=["data"])).write_pdf())

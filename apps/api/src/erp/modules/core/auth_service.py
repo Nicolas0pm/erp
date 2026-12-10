@@ -25,7 +25,7 @@ from erp.modules.core.schemas import (
 from erp.shared import audit
 from erp.shared.clock import utcnow
 from erp.shared.context import RequestContext, get_ctx, set_ctx
-from erp.shared.errors import AppError, bad_request, forbidden, unauthorized, unprocessable
+from erp.shared.errors import bad_request, forbidden, unauthorized, unprocessable
 from erp.shared.passwords import hash_password, needs_rehash, validate_password, verify_password
 from erp.shared.security import (
     Principal,
@@ -95,22 +95,19 @@ def login(
     set_ctx(db, RequestContext(request_id=request_id, ip=ip))
     user = db.execute(select(User).where(User.email == email).execution_options(skip_tenant=True)).scalar_one_or_none()
 
-    if user is not None and user.locked_until is not None and user.locked_until > now:
-        wait = int((user.locked_until - now).total_seconds()) + 1
-        audit.record(db, "login_failed", "user", user.id, {"reason": "locked"}, user_id=user.id)
-        db.commit()
-        raise AppError(
-            429, "ACCOUNT_LOCKED", "La cuenta esta bloqueada temporalmente", headers={"Retry-After": str(wait)}
-        )
-
-    ok = verify_password(user.password_hash if user else None, password)
-    if user is None or not user.is_active or not ok:
-        if user is not None and user.is_active:
+    ok = verify_password(user.password_hash if user else None, password)  # siempre se paga el coste del hash
+    locked = user is not None and user.locked_until is not None and user.locked_until > now
+    if user is None or not user.is_active or locked or not ok:
+        if locked:
+            # Misma respuesta que una clave erronea: no se revela el bloqueo a quien ataca (S5).
+            assert user is not None
+            audit.record(db, "login_failed", "user", user.id, {"reason": "locked"}, user_id=user.id)
+        elif user is not None and user.is_active:
             _register_failure(db, user, now)
         else:
             audit.record(db, "login_failed", "user", user.id if user else None, {"reason": "unknown_or_inactive"})
         db.commit()  # el contador y la auditoria deben persistir aunque la peticion falle
-        raise unauthorized("INVALID_CREDENTIALS", "Email o contrasena incorrectos")
+        raise unauthorized("INVALID_CREDENTIALS", "Email o contrasena incorrectos, o cuenta bloqueada temporalmente")
 
     # exito: contador a cero (UPDATE directo: no incrementa `version` ni genera ruido de auditoria)
     new_hash = hash_password(password) if needs_rehash(user.password_hash) else None

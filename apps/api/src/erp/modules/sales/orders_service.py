@@ -316,7 +316,7 @@ def update_order(p: Principal, oid: uuid.UUID, data: OrderPatch) -> OrderOut:
 
 def confirm_order(p: Principal, oid: uuid.UUID, version: int) -> OrderOut:
     db = p.db
-    o = load_order(db, oid)
+    o = load_order(db, oid, lock=True)
     check_version(o, version)
     if o.status != "draft":
         raise conflict("INVALID_STATE_TRANSITION", "Solo se puede confirmar un pedido en borrador")
@@ -336,7 +336,7 @@ def confirm_order(p: Principal, oid: uuid.UUID, version: int) -> OrderOut:
 
 def reserve_order(p: Principal, oid: uuid.UUID, version: int) -> OrderOut:
     db = p.db
-    o = load_order(db, oid)
+    o = load_order(db, oid, lock=True)
     check_version(o, version)
     if o.status != "confirmed":
         raise conflict("INVALID_STATE_TRANSITION", "Solo se reserva en un pedido confirmado")
@@ -351,7 +351,7 @@ def reserve_order(p: Principal, oid: uuid.UUID, version: int) -> OrderOut:
 
 def cancel_order(p: Principal, oid: uuid.UUID, version: int, reason: str) -> OrderOut:
     db = p.db
-    o = load_order(db, oid)
+    o = load_order(db, oid, lock=True)
     check_version(o, version)
     if o.status not in ("draft", "confirmed"):
         raise conflict("INVALID_STATE_TRANSITION", "El pedido no se puede anular en su estado actual")

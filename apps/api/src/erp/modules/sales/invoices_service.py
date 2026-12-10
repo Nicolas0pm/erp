@@ -222,11 +222,72 @@ def _check_links(db: Session, partner_id: uuid.UUID, lines: list[InvoiceLineIn])
                 raise _err(422, "INVALID_REFERENCE", f"lines[{i}].order_line_id", "La linea de pedido no es facturable")
 
 
+def _check_credit_terms(
+    db: Session, credit: SalesInvoice, resolved: list[Any], rect_lines: list[uuid.UUID | None] | None
+) -> list[uuid.UUID | None]:
+    """R1: una rectificativa no puede abonar mas de lo facturado ni cambiar las condiciones de la linea original.
+
+    Producto, unidad, descuento e impuestos deben coincidir con la linea rectificada y el precio unitario no puede
+    superarlo. Cada linea debe seguir apuntando a una linea de la original.
+    """
+    if rect_lines is None:  # edicion de un borrador: el origen es el de la linea existente
+        known = {ln.id: ln.rectified_line_id for ln in credit.lines}
+        rect_lines = []
+        for n, r in enumerate(resolved):
+            origin = known.get(r.id) if r.id is not None else None
+            if origin is None:
+                raise _err(
+                    422,
+                    "CREDIT_LINE_WITHOUT_ORIGIN",
+                    f"lines[{n}]",
+                    "Una rectificativa solo admite las lineas de la factura original (indica el id de la linea)",
+                )
+            rect_lines.append(origin)
+    orig = {
+        x.id: x
+        for x in db.execute(
+            select(SalesInvoiceLine)
+            .where(SalesInvoiceLine.id.in_([x for x in rect_lines if x]))
+            .options(selectinload(SalesInvoiceLine.taxes))
+        ).scalars()
+    }
+    for n, (r, oid) in enumerate(zip(resolved, rect_lines, strict=True)):
+        o = orig.get(oid) if oid else None
+        if o is None:
+            raise _err(422, "CREDIT_LINE_WITHOUT_ORIGIN", f"lines[{n}]", "La linea no tiene linea de origen")
+        pid = r.product.id if r.product else None
+        if pid != o.product_id:
+            raise _err(422, "CREDIT_TERMS_CHANGED", f"lines[{n}].product_id", "El producto no puede cambiar")
+        if r.uom.id != o.uom_id:
+            raise _err(422, "CREDIT_TERMS_CHANGED", f"lines[{n}].uom_id", "La unidad no puede cambiar")
+        if r.discount_pct != o.discount_pct:
+            raise _err(422, "CREDIT_TERMS_CHANGED", f"lines[{n}].discount_percent", "El descuento no puede cambiar")
+        if {t.id for t in r.taxes} != {t.tax_id for t in o.taxes}:
+            raise _err(422, "CREDIT_TERMS_CHANGED", f"lines[{n}].tax_ids", "Los impuestos no pueden cambiar")
+        if r.unit_price > o.unit_price:
+            raise _err(
+                422, "CREDIT_EXCEEDS_INVOICED", f"lines[{n}].unit_price", "El precio supera el de la factura original"
+            )
+    return rect_lines
+
+
+def _check_credit_date(credit: SalesInvoice, orig: SalesInvoice) -> None:
+    if credit.invoice_date < orig.invoice_date:
+        raise _err(
+            422,
+            "CREDIT_DATE_BEFORE_ORIGINAL",
+            "date",
+            "La fecha de la rectificativa no puede ser anterior a la de la factura original",
+        )
+
+
 def _set_lines(
     db: Session, inv_: SalesInvoice, lines_in: list[InvoiceLineIn], rect_lines: list[uuid.UUID | None] | None = None
 ) -> None:
     resolved = resolve_lines(db, lines_in, scope="sale")
     _check_links(db, inv_.partner_id, lines_in)
+    if inv_.invoice_type == "credit_note":
+        rect_lines = _check_credit_terms(db, inv_, resolved, rect_lines)
 
     def extras(idx: int) -> dict[str, Any]:
         ln = lines_in[idx - 1]
@@ -328,6 +389,14 @@ def update_invoice(p: Principal, iid: uuid.UUID, data: InvoicePatch) -> InvoiceO
         i.delivery_address_id = None
     if data.date is not None:
         i.invoice_date = data.date
+        if i.invoice_type == "credit_note" and i.rectified_invoice_id:
+            _check_credit_date(i, load_invoice(db, i.rectified_invoice_id))
+    if (
+        i.invoice_type == "credit_note"
+        and data.prices_include_tax is not None
+        and data.prices_include_tax != i.prices_include_tax
+    ):
+        raise _err(422, "CREDIT_TERMS_CHANGED", "prices_include_tax", "Una rectificativa hereda el modo de precios")
     if "payment_term_id" in sent or "payment_method_id" in sent:
         term = data.payment_term_id if "payment_term_id" in sent else i.payment_term_id
         method = data.payment_method_id if "payment_method_id" in sent else i.payment_method_id
@@ -401,6 +470,17 @@ def _check_quantities(db: Session, i: SalesInvoice) -> dict[uuid.UUID, SalesOrde
                     "La cantidad supera lo pendiente de facturar",
                 )
     if i.invoice_type == "invoice" and asked_dl:
+        # R6: se bloquean las lineas de albaran (por id) ANTES de leer lo ya facturado, para serializar facturas concurrentes
+        dls = {
+            x.id: x
+            for x in db.execute(
+                select(SalesDeliveryLine)
+                .where(SalesDeliveryLine.id.in_(list(asked_dl)))
+                .order_by(SalesDeliveryLine.id)
+                .with_for_update()
+                .execution_options(populate_existing=True)
+            ).scalars()
+        }
         billed = dict(
             db.execute(
                 select(SalesInvoiceLine.delivery_line_id, func.sum(SalesInvoiceLine.quantity))
@@ -414,10 +494,6 @@ def _check_quantities(db: Session, i: SalesInvoice) -> dict[uuid.UUID, SalesOrde
                 .group_by(SalesInvoiceLine.delivery_line_id)
             ).all()
         )
-        dls = {
-            x.id: x
-            for x in db.execute(select(SalesDeliveryLine).where(SalesDeliveryLine.id.in_(list(asked_dl)))).scalars()
-        }
         for idx, ln in enumerate(i.lines):
             if (
                 ln.delivery_line_id
@@ -458,6 +534,26 @@ def _check_credit_limits(
     if credit_id:
         q = q.where(SalesInvoice.id != credit_id)
     done = dict(db.execute(q).all())
+    qn = (
+        select(SalesInvoiceLine.rectified_line_id, func.sum(SalesInvoiceLine.line_net), func.count())
+        .join(SalesInvoice, SalesInvoice.id == SalesInvoiceLine.invoice_id)
+        .where(SalesInvoiceLine.rectified_line_id.in_(ids), SalesInvoice.status == "confirmed")
+        .group_by(SalesInvoiceLine.rectified_line_id)
+    )
+    if credit_id:
+        qn = qn.where(SalesInvoice.id != credit_id)
+    done_net = {rid: (Decimal(n), c) for rid, n, c in db.execute(qn).all()}
+    this_net: dict[uuid.UUID, Decimal] = defaultdict(lambda: ZERO)
+    this_cnt: dict[uuid.UUID, int] = defaultdict(int)
+    for ln in lines:
+        if ln.rectified_line_id:
+            this_net[ln.rectified_line_id] += ln.line_net
+            this_cnt[ln.rectified_line_id] += 1
+    for rid, net in this_net.items():
+        prev, prev_cnt = done_net.get(rid, (ZERO, 0))
+        # tolerancia de 1 centimo por rectificativa que toca la linea (redondeos de cantidades parciales)
+        if prev + net > orig[rid].line_net + Decimal("0.01") * (prev_cnt + this_cnt[rid]):
+            raise _err(422, "CREDIT_EXCEEDS_INVOICED", "lines", "El importe rectificado supera el facturado")
     for idx, ln in enumerate(lines):
         if (
             ln.rectified_line_id
@@ -546,6 +642,7 @@ def confirm_invoice(p: Principal, iid: uuid.UUID, version: int, series_id: uuid.
         orig = load_invoice(db, i.rectified_invoice_id, lock=True)
         if orig.status != "confirmed":
             raise conflict("INVOICE_NOT_CONFIRMED", "La factura rectificada no esta confirmada")
+        _check_credit_date(i, orig)
     locked = _check_quantities(db, i)
     t = totals_from_rows(db, i.lines, i.prices_include_tax)
     if i.invoice_type == "invoice":
@@ -642,6 +739,48 @@ def _apply_credit(db: Session, p: Principal, credit: SalesInvoice, orig: SalesIn
     refresh_payment_status(orig)
     credit.amount_residual = credit.amount_total - applied
     refresh_payment_status(credit)
+
+
+def apply_pending_credits(db: Session, user_id: uuid.UUID | None, inv: SalesInvoice) -> None:
+    """R5: al volver a tener pendiente una factura (p. ej. se anula un cobro), las rectificativas confirmadas que
+    tenian saldo a favor sin compensar se aplican automaticamente, la mas antigua primero."""
+    if inv.invoice_type != "invoice" or inv.amount_residual <= 0:
+        return
+    credits = (
+        db.execute(
+            select(SalesInvoice)
+            .where(
+                SalesInvoice.rectified_invoice_id == inv.id,
+                SalesInvoice.invoice_type == "credit_note",
+                SalesInvoice.status == "confirmed",
+                SalesInvoice.amount_residual > 0,
+            )
+            .order_by(SalesInvoice.invoice_date, SalesInvoice.number_seq, SalesInvoice.id)
+            .with_for_update()
+        )
+        .scalars()
+        .all()
+    )
+    for cn in credits:
+        take = min(cn.amount_residual, inv.amount_residual)
+        if take <= 0:
+            break
+        db.add(
+            CreditAllocation(
+                id=uuid7(),
+                company_id=cn.company_id,
+                credit_note_id=cn.id,
+                invoice_id=inv.id,
+                partner_id=cn.partner_id,
+                amount=take,
+                created_by=user_id,
+            )
+        )
+        inv.amount_residual -= take
+        apply_to_installments(inv, take)
+        cn.amount_residual -= take
+        refresh_payment_status(cn)
+    refresh_payment_status(inv)
 
 
 # ------------------------------------------------------------------------------ rectificativas
