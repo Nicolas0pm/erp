@@ -30,10 +30,22 @@ def seed_operations(password: str) -> bool:
 
         call("POST", "/auth/login", {"email": "admin@demo.erp.local", "password": password})
         c.headers["X-CSRF-Token"] = c.cookies.get("erp_csrf") or ""
-        if call("GET", "/purchases/orders?page_size=1")["total"]:
-            log.info("seed_dev_ops_skipped", reason="ya hay ordenes de compra")
+        did_purchases = not call("GET", "/purchases/orders?page_size=1")["total"]
+        did_sales = not call("GET", "/sales/orders?page_size=1")["total"]
+        if not (did_purchases or did_sales):
+            log.info("seed_dev_ops_skipped", reason="ya hay ordenes de compra y de venta")
             return False
 
+        if did_purchases:
+            _purchases(call)
+        if did_sales:
+            _sales(call)
+        log.info("seed_dev_ops_done", purchases=did_purchases, sales=did_sales)
+        return True
+
+
+def _purchases(call: Any) -> None:
+    if True:
         prod = {p["sku"]: p for p in call("GET", "/products?page_size=100")["items"]}
         sup = {s["code"]: s for s in call("GET", "/suppliers?page_size=100")["items"]}
         wh = {w["code"]: w for w in call("GET", "/inventory/warehouses")}
@@ -101,5 +113,92 @@ def seed_operations(password: str) -> bool:
             "lines": [{"product_id": prod["RAT-001"]["id"], "quantity_delta": "25"}],
         }, 201)  # fmt: skip
         assert draft["status"] == "draft"  # queda pendiente de aprobar (Gerente)
-        log.info("seed_dev_ops_done")
-        return True
+
+
+def _sales(call: Any) -> None:
+    """Ventas demo: presupuestos, pedidos con reserva, entrega, facturas, rectificativa y cobro parcial.
+    Los importes reproducen db/seed.sql: C-00001 debe 2399.02 (31-60 dias) y C-00002 580.80 (1-30 dias)."""
+    today = utcnow().date()
+    jan1 = today.replace(month=1, day=1)
+    prod = {p["sku"]: p for p in call("GET", "/products?page_size=100")["items"]}
+    cust = {c["code"]: c for c in call("GET", "/customers?page_size=100")["items"]}
+    wh = {w["code"]: w for w in call("GET", "/inventory/warehouses")}
+    method = next(m for m in call("GET", "/payment-methods") if m["code"] == "TRF")
+
+    def line(sku: str, qty: str, price: str) -> dict[str, Any]:
+        return {"product_id": prod[sku]["id"], "quantity": qty, "unit_price": price}
+
+    def order(code: str, lines: list[dict[str, Any]], when: str | None = None, confirm: bool = True) -> Any:
+        body: dict[str, Any] = {"partner_id": cust[code]["id"], "warehouse_id": wh["CEN"]["id"], "lines": lines}
+        if when:
+            body["date"] = when
+        o = call("POST", "/sales/orders", body, 201)
+        return call("POST", f"/sales/orders/{o['id']}/confirm", {"version": o["version"]}) if confirm else o
+
+    d_inv1 = max(today - timedelta(days=75), jan1).isoformat()
+    d_inv2 = max(today - timedelta(days=35), jan1).isoformat()
+    d_cn = max(today - timedelta(days=30), jan1).isoformat()
+    # factura 1 (C-00001): 5 portatiles + 3 monitores + 4 horas = 5399.02; cobrados 3000
+    o1 = order(
+        "C-00001", [line("LAP-001", "5", "749"), line("MON-001", "3", "159"), line("SRV-INS", "4", "60")], d_inv1
+    )
+    d = call("POST", "/sales/deliveries", {"order_id": o1["id"], "date": d_inv1}, 201)
+    call("POST", f"/sales/deliveries/{d['id']}/validate", {"version": d["version"]})
+    (i1,) = call(
+        "POST",
+        "/sales/invoices/generate",
+        {"source_type": "order", "source_ids": [o1["id"]], "date": d_inv1, "invoice_policy": "ordered"},
+        201,
+    )
+    i1 = call("POST", f"/sales/invoices/{i1['id']}/confirm", {"version": i1["version"]})
+    call("POST", "/treasury/payments", {
+        "direction": "inbound", "partner_id": cust["C-00001"]["id"], "date": today.isoformat(), "amount": "3000.00",
+        "payment_method_id": method["id"], "reference": "TRF cobro parcial",
+        "allocations": [{"document_type": "sales_invoice", "document_id": i1["id"], "amount": "3000.00"}],
+    }, 201)  # fmt: skip
+    # factura 2 (C-00002): 10 horas = 726.00; abono de 2 horas (145.20) => pendiente 580.80
+    i2 = call(
+        "POST",
+        "/sales/invoices",
+        {"partner_id": cust["C-00002"]["id"], "date": d_inv2, "lines": [line("SRV-INS", "10", "60")]},
+        201,
+    )
+    i2 = call("POST", f"/sales/invoices/{i2['id']}/confirm", {"version": i2["version"]})
+    cn = call("POST", f"/sales/invoices/{i2['id']}/credit-note", {
+        "reason": "Dos horas de servicio facturadas de mas", "mode": "partial",
+        "lines": [{"invoice_line_id": i2["lines"][0]["id"], "quantity": "2"}],
+    }, 201)  # fmt: skip
+    cn = call("PATCH", f"/sales/invoices/{cn['id']}", {"version": cn["version"], "date": d_cn})
+    call("POST", f"/sales/invoices/{cn['id']}/confirm", {"version": cn["version"]})
+    # borrador de factura para C-00003 (contado)
+    call(
+        "POST", "/sales/invoices", {"partner_id": cust["C-00003"]["id"], "lines": [line("TEC-001", "2", "49.90")]}, 201
+    )
+    # presupuestos: uno enviado, otro aceptado y convertido en pedido confirmado (reserva 2 monitores)
+    valid = (today + timedelta(days=15)).isoformat()
+    q1 = call(
+        "POST",
+        "/sales/quotes",
+        {"partner_id": cust["C-00002"]["id"], "valid_until": valid, "lines": [line("MON-001", "4", "159")]},
+        201,
+    )
+    call("POST", f"/sales/quotes/{q1['id']}/send", {"version": q1["version"]})
+    q2 = call(
+        "POST",
+        "/sales/quotes",
+        {
+            "partner_id": cust["C-00001"]["id"],
+            "valid_until": valid,
+            "lines": [line("MON-001", "2", "159"), line("RAT-001", "5", "19.9")],
+        },
+        201,
+    )
+    q2 = call("POST", f"/sales/quotes/{q2['id']}/send", {"version": q2["version"]})
+    q2 = call("POST", f"/sales/quotes/{q2['id']}/accept", {"version": q2["version"]})
+    call(
+        "POST",
+        f"/sales/quotes/{q2['id']}/convert-to-order",
+        {"version": q2["version"], "warehouse_id": wh["CEN"]["id"]},
+        201,
+    )
+    order("C-00003", [line("TEC-001", "3", "49.9")], confirm=False)  # pedido en borrador

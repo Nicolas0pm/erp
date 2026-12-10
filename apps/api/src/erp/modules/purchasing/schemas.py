@@ -18,6 +18,7 @@ from erp.shared.commercial import (
     PartnerSnapshot,
     Qty,
     RelatedDocRef,
+    UomRef,
     WarehouseRef,
 )
 from erp.shared.schemas import ApiModel, AuditStamp, DecimalStr, LongText, ShortText, StrictIn, VersionIn
@@ -97,11 +98,6 @@ class ReceiptPatch(VersionIn):
     supplier_delivery_note: ShortText | None = None
     notes: LongText | None = None
     lines: Annotated[list[ReceiptLineIn], Field(max_length=500)] | None = None
-
-
-class UomRef(ApiModel):
-    id: uuid.UUID
-    code: str
 
 
 class ReceiptProductRef(ApiModel):

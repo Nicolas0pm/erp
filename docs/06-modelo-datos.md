@@ -235,7 +235,7 @@ erDiagram
   partners ||--o{ supplier_invoices : proveedor
 
   supplier_invoices { uuid id PK
-    text number "interno, al crear"
+    text number "interno, al confirmar (NULL en borrador)"
     text supplier_invoice_number "UK parcial si confirmada"
     text status "draft|confirmed|cancelled"
     text payment_status
@@ -298,7 +298,7 @@ Leyenda del mecanismo: **C** = constraint declarativo (PK/FK/UNIQUE/CHECK/EXCLUD
 
 | Decisión | Mecanismo en la BD |
 |---|---|
-| ADR-010 numeración sin saltos | `document_sequences` + `fn_next_document_number()`: `INSERT ... ON CONFLICT DO NOTHING` de la fila y `SELECT ... FOR UPDATE` sobre ella; incrementa `next_number` en la transacción del llamante (si hace rollback no se consume). `last_document_date` + parámetro `p_enforce_date_order` ⇒ `DATE_BEFORE_LAST_INVOICE` (`ERP22`). Sin ejercicio abierto ⇒ `ERP21`. Duplicados imposibles por `UNIQUE (series_id, fiscal_year_id, number_seq)`. Las facturas de venta nacen con `number = NULL` y se numeran al confirmar; el resto, al crear. |
+| ADR-010 numeración sin saltos | `document_sequences` + `fn_next_document_number()`: `INSERT ... ON CONFLICT DO NOTHING` de la fila y `SELECT ... FOR UPDATE` sobre ella; incrementa `next_number` en la transacción del llamante (si hace rollback no se consume). `last_document_date` + parámetro `p_enforce_date_order` ⇒ `DATE_BEFORE_LAST_INVOICE` (`ERP22`). Sin ejercicio abierto ⇒ `ERP21`. Duplicados imposibles por `UNIQUE (series_id, fiscal_year_id, number_seq)`. Las facturas de venta y de proveedor nacen con `number = NULL` y se numeran al confirmar (CHECK `(status='draft') = (number is null)`, así el borrador se puede borrar sin huecos; fase B); el resto, al crear. |
 | ADR-011 stock | `stock_moves` inmutable + `stock_levels` y `product_costs` materializados, mantenidos por `fn_record_stock_move()` (implementación de referencia que el backend replica con SQLAlchemy o invoca): bloquea `product_costs` y `stock_levels` con `FOR UPDATE`, calcula el coste medio, inserta el movimiento y actualiza saldos. El trigger `fn_check_stock_level` rechaza saldo negativo salvo `warehouses.allow_negative_stock` (`ERP03`). Las vistas `v_stock_integrity`, `v_cost_integrity` y `v_reservation_integrity` deben devolver 0 filas (`GET /inventory/integrity-check`). |
 | ADR-012 dinero/impuestos | Redondeo y cálculo en `shared/money.py`; la BD guarda el resultado y verifica `amount_total = amount_net + amount_tax`. `line_net` es el bruto de línea (con impuestos incluidos si `prices_include_tax`). El desglose por impuesto se guarda en `*_invoice_taxes`. |
 | ADR-013 eventos | `domain_events` con `payload jsonb` autosuficiente (`schema_version`), escrito en la transacción del documento. Índice parcial sobre `pending/error` para el backfill de F2. |
@@ -1876,7 +1876,7 @@ Restricciones de tabla:
 
 #### `supplier_invoices`
 
-Numeración interna al crear + `supplier_invoice_number` del proveedor. **Índice único parcial** `(company_id, partner_id, lower(btrim(número)))` sobre `status='confirmed'` ⇒ `DUPLICATE_SUPPLIER_INVOICE` garantizado por la BD (RF-COM-008, R-13); un segundo índice no único acelera el aviso temprano al crear el borrador. Confirmada = inmutable salvo residual/estado de pago y la transición `confirmed → cancelled` (ADR-021.4), que permite el parámetro `allow_cancel` del trigger.
+Numeración interna **al confirmar** (serie, ejercicio y número son NULL en borrador; CHECK `(status='draft') = (number is null)`) + `supplier_invoice_number` del proveedor. **Índice único parcial** `(company_id, partner_id, lower(btrim(número)))` sobre `status='confirmed'` ⇒ `DUPLICATE_SUPPLIER_INVOICE` garantizado por la BD (RF-COM-008, R-13); un segundo índice no único acelera el aviso temprano al crear el borrador. Confirmada = inmutable salvo residual/estado de pago y la transición `confirmed → cancelled` (ADR-021.4), que permite el parámetro `allow_cancel` del trigger.
 
 | Columna | Tipo | Null | Default | PK / FK / CHECK |
 |---|---|---|---|---|

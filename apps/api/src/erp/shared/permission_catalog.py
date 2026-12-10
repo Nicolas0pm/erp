@@ -1,6 +1,6 @@
 """Catalogo global de permisos y matriz de roles predefinidos (ADR-008, seed.sql).
 
-Los modulos aun sin implementar (ventas, informes) se declaran aqui para que
+Los modulos aun sin implementar (informes) se declaran aqui para que
 los roles sembrados ya incluyan sus permisos (coincide con db/seed.sql); al crear cada modulo, su
 catalogo se movera a su `permissions.py`.
 """
@@ -11,14 +11,11 @@ from erp.modules.core.permissions import CATALOG as CORE
 from erp.modules.inventory.permissions import CATALOG as INVENTORY
 from erp.modules.masterdata.permissions import CATALOG as MASTERDATA
 from erp.modules.purchasing.permissions import CATALOG as PURCHASING
+from erp.modules.sales.permissions import CATALOG as SALES
 from erp.modules.treasury.permissions import CATALOG as TREASURY
 
 _DOC = ["view", "create", "edit", "approve", "cancel", "export"]
 PLANNED: dict[tuple[str, str], list[str]] = {
-    ("sales", "quote"): _DOC,
-    ("sales", "order"): _DOC,
-    ("sales", "delivery"): _DOC,
-    ("sales", "invoice"): _DOC,
     ("reporting", "sales"): ["view"],
     ("reporting", "purchases"): ["view"],
     ("reporting", "stock"): ["view"],
@@ -29,7 +26,7 @@ PLANNED: dict[tuple[str, str], list[str]] = {
 def all_permissions() -> list[tuple[str, str, str, str]]:
     """(code, module, resource, action) en un orden estable."""
     out: list[tuple[str, str, str, str]] = []
-    for cat in (CORE, MASTERDATA, INVENTORY, PURCHASING, TREASURY, PLANNED):
+    for cat in (CORE, MASTERDATA, INVENTORY, SALES, PURCHASING, TREASURY, PLANNED):
         for (module, resource), actions in cat.items():
             for action in actions:
                 out.append((f"{module}.{resource}.{action}", module, resource, action))

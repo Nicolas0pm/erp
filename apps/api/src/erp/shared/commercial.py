@@ -139,6 +139,11 @@ class ProductRef(ApiModel):
     uom_code: str
 
 
+class UomRef(ApiModel):
+    id: uuid.UUID
+    code: str
+
+
 class CommercialHeaderIn(StrictIn):
     """Cabecera comun (03 §0.2) sin lineas: cada documento declara las suyas (con campos extra de enlace)."""
 
@@ -503,3 +508,12 @@ def line_fields(row: Any, res: Any) -> dict[str, Any]:
         "line_total": res.total,
         "taxes": [TaxLineOut(tax_id=t.tax_id, name=t.tax_name, rate=t.tax_rate) for t in row.taxes],
     }
+
+
+def load_settings_warehouse(db: Session) -> uuid.UUID | None:
+    """Almacen por defecto de la empresa (ajustes), si existe."""
+    ctx = get_ctx(db)
+    assert ctx is not None and ctx.company_id is not None
+    return db.execute(
+        select(CompanySettings.default_warehouse_id).where(CompanySettings.company_id == ctx.company_id)
+    ).scalar_one_or_none()

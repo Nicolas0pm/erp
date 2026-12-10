@@ -38,10 +38,9 @@ from erp.modules.purchasing.schemas import (
     ReceiptOut,
     ReceiptPatch,
     ReceiptProductRef,
-    UomRef,
 )
 from erp.shared.clock import utcnow
-from erp.shared.commercial import PartnerRef, today, uom_factor
+from erp.shared.commercial import PartnerRef, UomRef, today, uom_factor
 from erp.shared.dbutil import check_version, flush_checked
 from erp.shared.errors import AppError, FieldError, conflict, not_found
 from erp.shared.ids import uuid7

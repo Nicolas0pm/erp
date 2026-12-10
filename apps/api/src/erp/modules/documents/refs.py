@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from erp.modules.inventory.models import InventoryAdjustment
 from erp.modules.purchasing.models import PurchaseReceipt
+from erp.modules.sales.models import SalesDelivery
 from erp.shared.commercial import RelatedDocRef
 
 
@@ -36,6 +37,11 @@ def resolve_refs(
         ).scalars():
             out[("inventory_adjustment", a.id)] = RelatedDocRef(
                 type="inventory_adjustment", id=a.id, number=a.number, status=a.status, date=a.adjustment_date
+            )
+    if by_type.get("sales_delivery"):
+        for dv in db.execute(select(SalesDelivery).where(SalesDelivery.id.in_(by_type["sales_delivery"]))).scalars():
+            out[("sales_delivery", dv.id)] = RelatedDocRef(
+                type="sales_delivery", id=dv.id, number=dv.number, status=dv.status, date=dv.delivery_date
             )
     for key, d in fallback.items():
         if key not in out:

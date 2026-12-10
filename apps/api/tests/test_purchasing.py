@@ -884,8 +884,8 @@ def test_pago_validaciones(admin_api: Api, kit: Kit) -> None:
     assert r.status_code == 422  # type: ignore[attr-defined]
     r = attempt(currency_code="USD")
     assert r.status_code == 422 and r.json()["errors"][0]["code"] == "CURRENCY_MISMATCH"  # type: ignore[attr-defined]
-    r = attempt(direction="inbound")
-    assert r.status_code == 422 and r.json()["errors"][0]["code"] == "DIRECTION_NOT_SUPPORTED"  # type: ignore[attr-defined]
+    r = attempt(direction="inbound")  # un proveedor (no cliente) no puede cobrarse
+    assert r.status_code == 422 and r.json()["errors"][0]["code"] == "INVALID_REFERENCE"  # type: ignore[attr-defined]
     r = attempt(payment_method_id=rand_uuid())
     assert r.status_code == 422  # type: ignore[attr-defined]
     r = attempt(amount="0", allocations=[{"document_type": "supplier_invoice", "document_id": c["id"], "amount": "0"}])

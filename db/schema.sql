@@ -968,6 +968,7 @@ create table sales_quotes (
   quote_date       date not null,
   valid_until      date not null,
   status           text not null default 'draft' check (status in ('draft', 'sent', 'accepted', 'rejected', 'cancelled')),
+  reject_reason    text,                                       -- RC-28 (motivo de rechazo)
   currency_code char(3) not null references currencies (code),
   exchange_rate numeric(19,6) not null default 1 check (exchange_rate > 0),
   prices_include_tax boolean not null,
@@ -1352,6 +1353,26 @@ create index ix_sales_invoice_installments_invoice on sales_invoice_installments
 -- aging de cobros: solo vencimientos con pendiente
 create index ix_sales_invoice_installments_open on sales_invoice_installments (company_id, due_date)
   where amount_residual > 0;
+
+-- RC-23: una rectificativa confirmada se aplica a la factura original (baja su pendiente); el sobrante, si lo hay,
+-- queda como saldo a favor del cliente en la propia rectificativa (amount_residual).
+create table credit_allocations (
+  id             uuid primary key default uuid_v7(),
+  company_id     uuid not null,
+  credit_note_id uuid not null,
+  invoice_id     uuid not null,
+  partner_id     uuid not null,
+  amount         numeric(19,4) not null check (amount > 0),
+  created_at     timestamptz not null default now(),
+  created_by     uuid references users (id) on delete restrict,
+  unique (company_id, id),
+  unique (credit_note_id, invoice_id),
+  foreign key (company_id, credit_note_id, partner_id) references sales_invoices (company_id, id, partner_id) on delete restrict,
+  foreign key (company_id, invoice_id, partner_id) references sales_invoices (company_id, id, partner_id) on delete restrict,
+  check (credit_note_id <> invoice_id)
+);
+create index ix_credit_allocations_invoice on credit_allocations (company_id, invoice_id);
+
 
 -- Reservas de stock (RF-VEN-004). Una activa por linea de pedido.
 create table stock_reservations (

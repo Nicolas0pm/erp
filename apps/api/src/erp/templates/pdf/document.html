@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<style>
+  @page { size: A4; margin: 18mm 15mm 18mm 15mm; @bottom-right { content: "Pagina " counter(page) " de " counter(pages); font-size: 8pt; color: #666; } }
+  body { font-family: "DejaVu Sans", sans-serif; font-size: 9pt; color: #222; }
+  h1 { font-size: 16pt; margin: 0 0 2mm 0; }
+  .meta { width: 100%; margin-bottom: 6mm; border-collapse: collapse; }
+  .meta td { vertical-align: top; width: 50%; padding: 0; }
+  .box { border: 1px solid #bbb; padding: 3mm; border-radius: 1mm; }
+  table.lines { width: 100%; border-collapse: collapse; margin-top: 4mm; }
+  table.lines th { background: #eee; text-align: left; padding: 1.5mm; border-bottom: 1px solid #999; }
+  table.lines td { padding: 1.5mm; border-bottom: 1px solid #ddd; vertical-align: top; }
+  .num { text-align: right; white-space: nowrap; }
+  table.totals { margin-top: 4mm; margin-left: auto; border-collapse: collapse; min-width: 70mm; }
+  table.totals td { padding: 1mm 2mm; }
+  table.totals tr.grand td { font-weight: bold; border-top: 1px solid #333; font-size: 11pt; }
+  .small { font-size: 8pt; color: #555; }
+  .watermark { position: fixed; top: 90mm; left: 20mm; font-size: 90pt; color: rgba(200, 0, 0, 0.12); transform: rotate(-30deg); z-index: -1; }
+  h2 { font-size: 10pt; margin: 6mm 0 1mm 0; }
+</style>
+</head>
+<body>
+{% if watermark %}<div class="watermark">{{ watermark }}</div>{% endif %}
+<table class="meta"><tr>
+  <td><strong>{{ company.legal_name }}</strong><br>{{ company.tax_id or "" }}<br>{{ company.address or "" }}</td>
+  <td style="text-align:right"><h1>{{ title }}</h1>{{ t.number }}: <strong>{{ number or t.draft }}</strong><br>{{ t.date }}: {{ date }}
+    {% for k, v in extra %}<br>{{ k }}: {{ v }}{% endfor %}</td>
+</tr></table>
+<div class="box"><strong>{{ partner_label }}</strong><br>{{ partner.name }}{% if partner.tax_id %} &middot; {{ partner.tax_id }}{% endif %}<br>
+{% if partner.address %}{{ partner.address.street or "" }}, {{ partner.address.postal_code or "" }} {{ partner.address.city or "" }} ({{ partner.address.country_code or "" }}){% endif %}</div>
+<table class="lines">
+<thead><tr><th>{{ t.description }}</th><th class="num">{{ t.quantity }}</th>{% if show_prices %}<th class="num">{{ t.price }}</th><th class="num">{{ t.discount }}</th><th class="num">{{ t.net }}</th>{% endif %}</tr></thead>
+<tbody>
+{% for ln in lines %}<tr><td>{{ ln.description }}</td><td class="num">{{ ln.quantity | qty }}{% if ln.uom %} {{ ln.uom }}{% endif %}</td>
+{% if show_prices %}<td class="num">{{ ln.unit_price | money }}</td><td class="num">{{ ln.discount_percent | money }} %</td><td class="num">{{ ln.line_subtotal | money }}</td>{% endif %}</tr>{% endfor %}
+</tbody></table>
+{% if totals %}
+<table class="totals">
+<tr><td>{{ t.subtotal }}</td><td class="num">{{ totals.subtotal | money }} {{ currency }}</td></tr>
+{% for b in totals.tax_breakdown %}<tr><td class="small">{{ b.name }} ({{ t.base }} {{ b.base | money }})</td><td class="num">{{ b.amount | money }} {{ currency }}</td></tr>{% endfor %}
+<tr class="grand"><td>{{ t.total }}</td><td class="num">{{ totals.total | money }} {{ currency }}</td></tr>
+</table>
+{% endif %}
+{% if installments %}<h2>{{ t.installments }}</h2><table class="lines" style="width:auto"><tbody>
+{% for x in installments %}<tr><td>{{ x.due_date }}</td><td class="num">{{ x.amount | money }} {{ currency }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+{% if notes %}<h2>{{ t.notes }}</h2><p>{{ notes }}</p>{% endif %}
+{% if footer %}<p class="small">{{ footer }}</p>{% endif %}
+</body></html>

@@ -1,54 +1,41 @@
 """Utilidades internas de compras: numeracion, ejercicio, instantaneas, progreso de ordenes y sellos."""
 
 import uuid
-from collections.abc import Callable
-from datetime import date
 from decimal import Decimal
-from typing import Any
 
 from sqlalchemy import case, func, select
 from sqlalchemy.orm import Session
 
-from erp.modules.core.models import FiscalYear
-from erp.modules.inventory.models import Warehouse
-from erp.modules.masterdata.models import Partner, Product
+from erp.modules.masterdata.models import Product
 from erp.modules.purchasing.models import PurchaseOrderLine
-from erp.shared.commercial import (
-    PartnerSnapshot,
-    WarehouseRef,
-    partner_snapshot,
-    snapshot_out,
+from erp.shared.docutil import (
+    check_same_fiscal_year as check_same_fiscal_year,
 )
-from erp.shared.dbutil import user_refs
-from erp.shared.errors import AppError, FieldError, conflict, not_found, unprocessable
-from erp.shared.numbering import AssignedNumber, next_document_number
-from erp.shared.schemas import UserRef
+from erp.shared.docutil import (
+    load_warehouse as load_warehouse,
+)
+from erp.shared.docutil import (
+    new_number as new_number,
+)
+from erp.shared.docutil import (
+    snapshot_for as snapshot_for,
+)
+from erp.shared.docutil import (
+    stamps as stamps,
+)
+from erp.shared.docutil import (
+    sync_lines as sync_lines,
+)
+from erp.shared.docutil import (
+    user_ref as user_ref,
+)
+from erp.shared.docutil import (
+    warehouse_ref as warehouse_ref,
+)
 
 ZERO = Decimal(0)
 RECEIVABLE_STATES = ("confirmed", "received_partial")
 INVOICEABLE_STATES = ("confirmed", "received_partial", "received", "closed")
-
-
-def new_number(db: Session, document_type: str, d: date) -> AssignedNumber:
-    """Numero sin saltos; los errores de ejercicio usan los codigos del contrato (NO_FISCAL_YEAR / FISCAL_YEAR_CLOSED)."""
-    try:
-        return next_document_number(db, document_type, d)
-    except AppError as exc:
-        if exc.code != "NO_OPEN_FISCAL_YEAR":
-            raise
-        closed = db.execute(
-            select(FiscalYear.id).where(FiscalYear.start_date <= d, FiscalYear.end_date >= d).limit(1)
-        ).first()
-        if closed is not None:
-            raise conflict("FISCAL_YEAR_CLOSED", "El ejercicio de la fecha del documento esta cerrado") from exc
-        raise conflict("NO_FISCAL_YEAR", "No hay un ejercicio para la fecha del documento") from exc
-
-
-def check_same_fiscal_year(db: Session, fiscal_year_id: uuid.UUID, d: date) -> None:
-    """El numero ya consume el ejercicio de la fecha original: la nueva fecha debe seguir dentro de el."""
-    fy = db.get(FiscalYear, fiscal_year_id)
-    if fy is None or not (fy.start_date <= d <= fy.end_date):
-        raise conflict("DATE_OUTSIDE_FISCAL_YEAR", "La fecha esta fuera del ejercicio del numero asignado")
 
 
 def drafted_by_order_line(db: Session, order_line_ids: list[uuid.UUID]) -> dict[uuid.UUID, Decimal]:
@@ -64,48 +51,6 @@ def drafted_by_order_line(db: Session, order_line_ids: list[uuid.UUID]) -> dict[
         .group_by(SupplierInvoiceLine.order_line_id)
     ).all()
     return {r[0]: Decimal(r[1]) for r in rows if r[0] is not None}
-
-
-def load_warehouse(db: Session, warehouse_id: uuid.UUID, field: str = "warehouse_id") -> Warehouse:
-    w = db.get(Warehouse, warehouse_id)
-    if w is None:
-        raise unprocessable(field, "INVALID_REFERENCE", "El almacen no existe")
-    if not w.is_active:
-        raise unprocessable(field, "WAREHOUSE_INACTIVE", "El almacen esta inactivo")
-    return w
-
-
-def warehouse_ref(db: Session, warehouse_id: uuid.UUID) -> WarehouseRef:
-    w = db.get(Warehouse, warehouse_id)
-    if w is None:
-        raise not_found("Almacen")
-    return WarehouseRef(id=w.id, code=w.code, name=w.name)
-
-
-def snapshot_for(
-    db: Session, raw: dict[str, Any] | None, partner_id: uuid.UUID, address_id: uuid.UUID | None
-) -> PartnerSnapshot:
-    """Instantanea congelada si existe; si no (borrador), los datos vivos del tercero."""
-    if raw is not None:
-        return snapshot_out(raw)
-    partner = db.get(Partner, partner_id)
-    if partner is None:
-        raise not_found("Tercero")
-    return snapshot_out(partner_snapshot(db, partner, address_id))
-
-
-def stamps(db: Session, obj: Any) -> dict[str, Any]:
-    refs = user_refs(db, [obj.created_by, obj.updated_by])
-    return {
-        "created_at": obj.created_at,
-        "created_by": refs.get(obj.created_by) if obj.created_by else None,
-        "updated_at": obj.updated_at,
-        "updated_by": refs.get(obj.updated_by) if obj.updated_by else None,
-    }
-
-
-def user_ref(db: Session, uid: uuid.UUID | None) -> UserRef | None:
-    return user_refs(db, [uid]).get(uid) if uid else None
 
 
 def order_progress(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[str, str]]:
@@ -145,44 +90,3 @@ def order_progress(db: Session, order_ids: list[uuid.UUID]) -> dict[uuid.UUID, t
     for oid in order_ids:
         out.setdefault(oid, ("pending", "pending"))
     return out
-
-
-def sync_lines(
-    db: Session,
-    current: list[Any],
-    resolved: list[Any],
-    results: list[Any],
-    *,
-    create: Callable[[Any, Any, int], Any],
-    update: Callable[[Any, Any, Any, int], None],
-) -> None:
-    """Reemplazo completo de lineas (03 §0.1): con `id` se actualiza, sin `id` se crea, las que faltan se borran."""
-    by_id = {ln.id: ln for ln in current}
-    for i, r in enumerate(resolved):
-        if r.id is not None and r.id not in by_id:
-            raise AppError(
-                422,
-                "VALIDATION_ERROR",
-                "Linea inexistente",
-                errors=[FieldError(field=f"lines[{i}].id", code="INVALID_REFERENCE")],
-            )
-    keep = {r.id for r in resolved if r.id is not None}
-    reorder = [by_id[r.id] for idx, r in enumerate(resolved, 1) if r.id is not None and by_id[r.id].line_no != idx]
-    if reorder:
-        # evita choques transitorios en unique (documento, line_no) al reordenar; sin ruido de auditoria
-        db.flush()
-        db.info["no_audit"] = True
-        try:
-            for n, ln in enumerate(reorder):
-                ln.line_no = 1_000_000 + n
-            db.flush()
-        finally:
-            db.info.pop("no_audit", None)
-    for ln in [ln for ln in current if ln.id not in keep]:
-        current.remove(ln)
-    db.flush()
-    for idx, (r, res) in enumerate(zip(resolved, results, strict=True), 1):
-        if r.id is not None:
-            update(by_id[r.id], r, res, idx)
-        else:
-            current.append(create(r, res, idx))

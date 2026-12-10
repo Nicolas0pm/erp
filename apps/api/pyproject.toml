@@ -14,6 +14,8 @@ dependencies = [
   "structlog>=24.4",
   "argon2-cffi>=23.1",
   "python-multipart>=0.0.12",
+  "weasyprint>=62",
+  "jinja2>=3.1",
 ]
 
 [project.optional-dependencies]
@@ -27,7 +29,7 @@ build-backend = "setuptools.build_meta"
 where = ["src"]
 
 [tool.setuptools.package-data]
-erp = ["shared/common_passwords.txt"]
+erp = ["shared/common_passwords.txt", "templates/pdf/*.html"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -60,5 +62,5 @@ explicit_package_bases = true
 exclude = ["migrations/"]
 
 [[tool.mypy.overrides]]
-module = ["argon2.*"]
+module = ["argon2.*", "weasyprint.*"]
 ignore_missing_imports = true
