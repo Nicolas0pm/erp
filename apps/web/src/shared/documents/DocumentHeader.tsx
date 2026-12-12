@@ -3,6 +3,7 @@ import { Alert, Anchor, Button, Group, Menu, Stack, Text, Title, Tooltip } from 
 import { IconDots } from '@tabler/icons-react';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useReadOnly } from '@/shared/hooks/useReadOnly';
 
 export interface DocAction {
   key: string;
@@ -59,7 +60,10 @@ export function DocumentHeader({
   back, typeLabel, number, numberless, cancelled, badges, summary = [], primary, buttons = [], menu = [], notice, error, busy,
 }: DocumentHeaderProps) {
   const { t } = useTranslation('docs');
-  const items = menu.filter((m) => !m.hidden);
+  const readOnly = useReadOnly();
+  // En modo demo solo quedan las acciones de lectura (PDF), vengan o no con permiso.
+  const visible = (a: DocAction) => !a.hidden && (!readOnly || a.key === 'pdf');
+  const items = menu.filter(visible);
   const normal = items.filter((m) => !m.danger);
   const danger = items.filter((m) => m.danger);
   return (
@@ -85,8 +89,8 @@ export function DocumentHeader({
           )}
         </Stack>
         <Group gap="sm" role="group" aria-label={t('doc.actions')}>
-          {buttons.filter((b) => !b.hidden).map((b) => <ActionButton key={b.key} a={b} variant="default" busy={busy} />)}
-          {primary && !primary.hidden && <ActionButton a={primary} variant="filled" busy={busy} />}
+          {buttons.filter(visible).map((b) => <ActionButton key={b.key} a={b} variant="default" busy={busy} />)}
+          {primary && visible(primary) && <ActionButton a={primary} variant="filled" busy={busy} />}
           {items.length > 0 && (
             <Menu position="bottom-end" withinPortal>
               <Menu.Target>

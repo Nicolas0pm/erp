@@ -15,7 +15,7 @@ from sqlalchemy import event, insert, inspect
 from sqlalchemy.orm import Mapper, Session
 
 from erp.modules.core.models import AuditLog
-from erp.shared.clock import utcnow
+from erp.shared.clock import audit_now
 from erp.shared.context import RequestContext, get_ctx
 from erp.shared.db import Auditable, StampMixin, TenantMixin
 from erp.shared.ids import uuid7
@@ -78,7 +78,7 @@ def _row(
     eid = _ensure_id(obj)
     return {
         "id": uuid7(),
-        "occurred_at": utcnow(),
+        "occurred_at": audit_now(),
         "company_id": _company_of(obj, ctx),
         "user_id": ctx.user_id if ctx else None,
         "entity_type": _entity_type(obj),
@@ -208,7 +208,7 @@ def record(
         insert(AuditLog.__table__),  # type: ignore[arg-type]
         {
             "id": uuid7(),
-            "occurred_at": utcnow(),
+            "occurred_at": audit_now(),
             "company_id": company_id if company_id is not None else (ctx.company_id if ctx else None),
             "user_id": user_id if user_id is not None else (ctx.user_id if ctx else None),
             "entity_type": entity_type,

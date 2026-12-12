@@ -17,6 +17,7 @@ PUBLIC = {
     ("POST", "/api/v1/auth/login"),
     ("POST", "/api/v1/auth/password/forgot"),
     ("POST", "/api/v1/auth/password/reset"),
+    ("POST", "/api/v1/auth/demo"),  # publica a proposito: sesion de solo lectura (tests/test_demo.py)
 }
 # Solo exigen sesion (datos propios o de la empresa activa que cualquier miembro ve)
 SESSION_ONLY = {

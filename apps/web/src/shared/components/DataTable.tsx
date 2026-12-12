@@ -79,7 +79,7 @@ export function DataTable<Row>({
 }: DataTableProps<Row>) {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { can } = usePermissions();
+  const { can, readOnly } = usePermissions();
 
   const filterKeys = useMemo(() => filters.map((f) => f.key), [filters]);
   const defaults = useMemo(
@@ -177,7 +177,7 @@ export function DataTable<Row>({
   const hasQuery = Boolean(params.q) || activeFilters.length > 0;
   const showExport = Boolean(exportPath) && can(exportPermission);
   const selectedRows = [...selected.values()];
-  const visibleActions = bulkActions.filter((a) => a.visible !== false);
+  const visibleActions = readOnly ? [] : bulkActions.filter((a) => a.visible !== false);
 
   const sortCycle = (key: string) => {
     if (params.sort === key) lp.setSort(`-${key}`);

@@ -11,6 +11,7 @@ import { isApiError } from '@/api/http';
 import { ME_KEY, clearSessionExpired, useMeQuery, wasSessionExpired } from '@/app/session';
 import { safeNext } from '@/shared/lib/session';
 import { AuthLayout } from './AuthLayout';
+import { DemoAccess } from './DemoAccess';
 
 const schema = z.object({
   email: z.string().min(1, 'validation.required').pipe(z.email('validation.email')),
@@ -56,6 +57,7 @@ export function LoginPage() {
     <AuthLayout title={t('login.title')}>
       {expired && !alert && <Alert color="blue" role="status">{t('login.expired')}</Alert>}
       {alert && <Alert color={alert.color} role="alert" tabIndex={-1} ref={(el) => el?.focus()}>{alert.text}</Alert>}
+      <DemoAccess next={next} />
       <form onSubmit={(e) => void onSubmit(e)} noValidate>
         <Stack gap="md">
           <Controller name="email" control={control} render={({ field, fieldState }) => (

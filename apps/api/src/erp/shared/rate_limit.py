@@ -107,3 +107,15 @@ def rate_limit_auth(request: Request) -> None:
             "Demasiados intentos; espera un momento",
             headers={"Retry-After": str(int(wait) + 1)},
         )
+
+
+def rate_limit_demo(request: Request) -> None:
+    """Dependencia para POST /auth/demo (por IP). Limite propio: el endpoint es publico y crea una sesion."""
+    wait = limiter.hit(f"{request.url.path}:{client_ip(request)}", get_settings().demo_rate_limit_per_minute)
+    if wait is not None:
+        raise AppError(
+            429,
+            "TOO_MANY_ATTEMPTS",
+            "Demasiados intentos; espera un momento",
+            headers={"Retry-After": str(int(wait) + 1)},
+        )

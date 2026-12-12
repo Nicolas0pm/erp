@@ -4041,6 +4041,10 @@
             "title": "Companies",
             "type": "array"
           },
+          "is_demo": {
+            "title": "Is Demo",
+            "type": "boolean"
+          },
           "permissions": {
             "items": {
               "type": "string"
@@ -4060,7 +4064,8 @@
           "active_company",
           "companies",
           "permissions",
-          "session"
+          "session",
+          "is_demo"
         ],
         "title": "MeOut",
         "type": "object"
@@ -14734,6 +14739,101 @@
         "summary": "Detalle de auditoria",
         "tags": [
           "audit"
+        ]
+      }
+    },
+    "/api/v1/auth/demo": {
+      "post": {
+        "description": "Solo si `DEMO_ENABLED=true` (si no, 404). Crea una sesion del usuario demo en la empresa demo, de solo lectura y con caducidad corta (`DEMO_SESSION_HOURS`). Devuelve lo mismo que el login y las mismas cookies.",
+        "operationId": "demo_login",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Peticion incorrecta"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No autenticado o sesion caducada"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Sin permiso o CSRF no valido"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "No encontrado (tambien recursos de otra empresa)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Conflicto (version, duplicado, estado, dependencias)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Error de validacion"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            },
+            "description": "Demasiados intentos o cuenta bloqueada"
+          },
+          "503": {
+            "description": "La empresa demo aun no esta lista (se esta sembrando)"
+          }
+        },
+        "summary": "Iniciar una sesion de demostracion de solo lectura (sin credenciales)",
+        "tags": [
+          "auth"
         ]
       }
     },

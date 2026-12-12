@@ -96,7 +96,7 @@ export function setUnauthorizedHandler(h: UnauthorizedHandler | null) {
   onUnauthorized = h;
 }
 
-const PUBLIC_PATHS = ['/auth/login', '/auth/password/forgot', '/auth/password/reset'];
+const PUBLIC_PATHS = ['/auth/login', '/auth/demo', '/auth/password/forgot', '/auth/password/reset'];
 
 export function readCsrfToken(): string | null {
   const m = /(?:^|;\s*)erp_csrf=([^;]+)/.exec(document.cookie);

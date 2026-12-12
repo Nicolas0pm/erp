@@ -77,6 +77,7 @@ class MeOut(ApiModel):
     companies: list[CompanyRef]
     permissions: list[str]
     session: SessionInfo
+    is_demo: bool  # sesion de demostracion (solo lectura)
 
 
 class SwitchCompanyIn(StrictIn):

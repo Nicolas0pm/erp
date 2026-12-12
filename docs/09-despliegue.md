@@ -181,6 +181,8 @@ Nunca se guardan valores reales en el repositorio (`.env` está en `.gitignore`;
 | `SESSION_IDLE_MINUTES` / `SESSION_ABSOLUTE_HOURS` | no | `render.yaml` | `30` / `12` |
 | `LOGIN_MAX_ATTEMPTS` / `LOGIN_LOCK_MINUTES` / `RATE_LIMIT_PER_MINUTE` | no | opcional (por defecto 5 / 15 / 20) | - |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM` | `SMTP_PASSWORD` y `SMTP_USER` sí | opcional, panel de Render | Sin `SMTP_HOST` el admin genera el enlace de restablecimiento (RC-15). Render Free bloquea salida por los puertos 25, 465 y 587 ([Render, plan gratuito](https://render.com/docs/free)): elige un proveedor con otro puerto (p. ej. 2525) |
+| `DEMO_ENABLED` | no | `render.yaml` | `true`: activa `POST /auth/demo` y siembra la empresa demo al arrancar si no existe (sección 9.1). `false`/ausente: `POST /auth/demo` responde 404 y no se siembra nada |
+| `DEMO_SESSION_HOURS` / `DEMO_RATE_LIMIT_PER_MINUTE` | no | opcional (por defecto 2 / 10) | caducidad absoluta de la sesión demo; intentos de `POST /auth/demo` por IP y minuto |
 | `PORT` | no | lo fija Render | no la definas |
 | `DEV_ADMIN_PASSWORD` | - | **no la definas en producción** | solo desarrollo; `seed-dev` se niega a correr en `production` |
 
@@ -234,6 +236,19 @@ Notas:
 - **Idempotente**: si el usuario y la empresa (por NIF) ya existen no cambia nada ("sin cambios") y no toca la contraseña existente. Si la empresa existe y el usuario no, lo crea y lo añade como Admin; si el usuario existe y la empresa no, crea la empresa con él como Admin.
 - Después entra en la web con ese email, cambia lo que quieras desde *Empresa* y crea el resto de usuarios desde *Usuarios*.
 
+### 9.1 Empresa y acceso de demostración (vivero ficticio, solo lectura)
+
+La API incluye una empresa demo *Vivero Los Andes S.A.S.* (Bogotá, COP, ~45 productos, 12 clientes, 6 proveedores, ~6 meses de compras, ventas, cobros y pagos) y un acceso **sin iniciar sesión y sin poder cambiar nada**: `POST /api/v1/auth/demo` (docs/03 §1.1). No necesita secretos: no hay contraseña (el usuario `demo@vivero.invalid` tiene un hash imposible).
+
+- **Activarlo**: `DEMO_ENABLED=true` (ya está en `render.yaml`). Al arrancar, un hilo en segundo plano comprueba si existe la empresa y, si no, la siembra; no retrasa `/health` (a los 5 s empieza). Mientras se siembra, `POST /auth/demo` responde `503 DEMO_NOT_READY` (el frontend puede reintentar).
+- **Manualmente** (opcional): `python -m erp.cli seed-demo` (válido en `production`; usa `DATABASE_URL_DIRECT` si existe).
+- **Seguro y repetible**: todo ocurre en **una única transacción** con un *advisory lock* (`pg_try_advisory_xact_lock`): dos procesos no siembran a la vez, un corte a mitad (Render Free duerme el servicio tras 15 min sin tráfico) deja la BD sin nada a medias y en el siguiente arranque se reintenta. Si la empresa ya existe no hace nada (solo resincroniza los permisos del rol demo con el catálogo actual).
+- **Solo DML**: el seed no ejecuta DDL (`erp_app` basta: `select/insert/update/delete` concedidos en las migraciones 0001-0003; `audit_log` y `stock_moves` siguen siendo append-only y el seed solo inserta).
+- **Tiempo**: ~700 llamadas a la API en proceso; ≈ 75 s con PGlite local. En Render Free (CPU compartida) y Neon espera unos minutos tras el primer despliegue; mantén la API despierta (abre la URL) hasta que `POST /auth/demo` devuelva 200.
+- **Fechas**: los documentos van fechados en los últimos ~6 meses en orden cronológico (reloj simulado solo para el hilo del seed). Las marcas de auditoría y `created_at` son las reales de la carga (para no escribir en la partición `audit_log_default`); el historial se ve por la fecha de cada documento.
+- **Separación**: el administrador real **no** es miembro de la demo y el usuario demo **no** lo es de ninguna otra empresa. Los vendedores ficticios (`*@vivero.invalid`) tampoco pueden iniciar sesión; el operador de carga `seed@vivero.invalid` queda desactivado al terminar.
+- **Quitarla**: pon `DEMO_ENABLED=false` (el endpoint pasa a 404). Los datos quedan en la BD (la auditoría y los movimientos de stock son inmutables); para retirar la empresa hay que hacerlo a mano con el rol propietario.
+
 ## 10. Verificación final (checklist)
 
 1. `curl -s https://<render>/api/v1/health` → `status: ok`; `/api/v1/health/ready` → `status: ok` (BD alcanzable).
@@ -244,7 +259,8 @@ Notas:
 6. DevTools → Network en una llamada `/api/v1/...`: cabeceras `x-content-type-options`, `strict-transport-security`, `cache-control: no-store`.
 7. En Neon (SQL Editor): `select extname from pg_extension where extname in ('pg_trgm','btree_gist');` → 2 filas; `select count(*) from audit_log;` → hay filas de auditoría; revisa el tamaño en la consola frente al límite de 1 GB.
 8. Espera más de 15 minutos sin usar la app y vuelve a abrirla: debe aparecer el aviso de arranque y recuperarse en ~1 minuto.
-9. Lanza a mano **Backup** y **Particiones de auditoría** en Actions (sección 7) y prueba la restauración.
+9. (Demo) `curl -s -X POST https://<vercel>/api/v1/auth/demo -i`: `200` con `"is_demo": true` y las cookies; un `POST` posterior con esa sesión devuelve `403 DEMO_READ_ONLY`.
+10. Lanza a mano **Backup** y **Particiones de auditoría** en Actions (sección 7) y prueba la restauración.
 
 ## 11. Límites del plan gratuito que afectan a la app (verificados el 2026-12-09)
 

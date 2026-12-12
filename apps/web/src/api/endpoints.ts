@@ -23,6 +23,7 @@ export const exportHref = (path: string, p?: ListParams) =>
 // ----- Auth -----
 export const authApi = {
   login: (email: string, password: string) => g.login({ email, password }),
+  demo: () => g.demoLogin(),
   logout: () => g.logout(),
   me: () => g.me(),
   switchCompany: (company_id: UUID) => g.switchCompany({ company_id }),

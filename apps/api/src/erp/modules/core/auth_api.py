@@ -14,8 +14,9 @@ from erp.modules.core.schemas import (
     PasswordResetIn,
     SwitchCompanyIn,
 )
+from erp.shared.errors import AppError
 from erp.shared.mailer import send_mail
-from erp.shared.rate_limit import client_ip, rate_limit_auth, valid_ip
+from erp.shared.rate_limit import client_ip, rate_limit_auth, rate_limit_demo, valid_ip
 from erp.shared.security import (
     DbSession,
     Principal,
@@ -45,6 +46,34 @@ def login(body: LoginIn, request: Request, response: Response, db: DbSession) ->
         request_id=getattr(request.state, "request_id", None),
     )
     max_age = get_settings().session_absolute_hours * 3600
+    set_session_cookies(response, token, max_age)
+    return me
+
+
+@router.post(
+    "/demo",
+    response_model=MeOut,
+    dependencies=[Depends(public), Depends(rate_limit_demo)],
+    summary="Iniciar una sesion de demostracion de solo lectura (sin credenciales)",
+    description="Solo si `DEMO_ENABLED=true` (si no, 404). Crea una sesion del usuario demo en la empresa demo, de solo "
+    "lectura y con caducidad corta (`DEMO_SESSION_HOURS`). Devuelve lo mismo que el login y las mismas cookies.",
+    responses={503: {"description": "La empresa demo aun no esta lista (se esta sembrando)"}},
+)
+def demo_login(request: Request, response: Response, db: DbSession) -> MeOut:
+    s = get_settings()
+    if not s.demo_enabled:
+        raise AppError(404, "NOT_FOUND", "No encontrado")
+    try:
+        token, me, max_age = auth_service.login_demo(
+            db,
+            ip=valid_ip(client_ip(request)),
+            user_agent=request.headers.get("user-agent"),
+            request_id=getattr(request.state, "request_id", None),
+        )
+    except auth_service.DemoNotReady:
+        raise AppError(
+            503, "DEMO_NOT_READY", "La demostracion se esta preparando; vuelve a intentarlo en un minuto"
+        ) from None
     set_session_cookies(response, token, max_age)
     return me
 

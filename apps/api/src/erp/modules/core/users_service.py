@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from erp.config import get_settings
 from erp.modules.core import auth_service, authz
+from erp.modules.core.demo import is_demo_email
 from erp.modules.core.models import AuditLog, Company, Membership, MembershipRole, Role, User
 from erp.modules.core.schemas import (
     AssignmentIn,
@@ -187,6 +188,8 @@ def _apply_company(p: Principal, user: User, a: AssignmentIn, actor_perms: froze
 def apply_assignments(p: Principal, user: User, assignments: list[AssignmentIn]) -> None:
     """Fija membresias y roles de `user` en las empresas indicadas (reemplazo por empresa)."""
     db = p.db
+    if is_demo_email(user.email):
+        raise forbidden("PERMISSION_DENIED", "El usuario demo no admite cambios de empresas ni roles")
     if len({a.company_id for a in assignments}) != len(assignments):
         raise unprocessable("assignments", "DUPLICATE_COMPANY")
     for a in assignments:
@@ -224,6 +227,8 @@ def _audit_other_companies(
 
 def create_user(p: Principal, data: UserCreate) -> UserOut:
     db = p.db
+    if is_demo_email(data.email):
+        raise conflict("DUPLICATE", "Ya existe un usuario con ese email")  # reservado: no se crea ni se asigna
     existing: User | None = db.execute(
         select(User).where(User.email == data.email).execution_options(skip_tenant=True)
     ).scalar_one_or_none()
@@ -260,6 +265,8 @@ def update_user(p: Principal, user_id: uuid.UUID, data: UserUpdate) -> UserOut:
     old_email = user.email
     other_companies: list[uuid.UUID] = []
     if data.email is not None and data.email != user.email:
+        if is_demo_email(data.email) or is_demo_email(user.email):
+            raise conflict("DUPLICATE", "Ya existe un usuario con ese email")
         other_companies = authz.require_dominates(p, user)  # cambiar el email es tomar la cuenta (reset por correo)
         if p.db.execute(
             select(User.id).where(User.email == data.email, User.id != user.id).execution_options(skip_tenant=True)

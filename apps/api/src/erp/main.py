@@ -72,7 +72,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             db.commit()
     except Exception as exc:  # la BD puede no estar migrada todavia: /health/ready lo reflejara
         log.warning("reference_sync_skipped", error=type(exc).__name__)
-    log.info("startup", environment=s.environment, version=__version__)
+    if s.demo_enabled:
+        from erp.seeds.demo import start_background_seed
+
+        start_background_seed()  # hilo aparte: no retrasa el healthcheck; idempotente y con advisory lock
+    log.info("startup", environment=s.environment, version=__version__, demo=s.demo_enabled)
     yield
     reset_engine(None)  # cierra las conexiones del pool
     log.info("shutdown")

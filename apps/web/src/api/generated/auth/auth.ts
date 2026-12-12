@@ -19,6 +19,18 @@ import { orvalMutator } from '../../http';
 
 
   /**
+ * Solo si `DEMO_ENABLED=true` (si no, 404). Crea una sesion del usuario demo en la empresa demo, de solo lectura y con caducidad corta (`DEMO_SESSION_HOURS`). Devuelve lo mismo que el login y las mismas cookies.
+ * @summary Iniciar una sesion de demostracion de solo lectura (sin credenciales)
+ */
+export const demoLogin = (
+
+ ) => {
+      return orvalMutator<MeOut>(
+      {url: `/api/v1/auth/demo`, method: 'POST'
+    },
+      );
+    }
+  /**
  * @summary Iniciar sesion
  */
 export const login = (
@@ -105,7 +117,8 @@ export const switchCompany = (
     },
       );
     }
-  export type LoginResult = NonNullable<Awaited<ReturnType<typeof login>>>
+  export type DemoLoginResult = NonNullable<Awaited<ReturnType<typeof demoLogin>>>
+export type LoginResult = NonNullable<Awaited<ReturnType<typeof login>>>
 export type LogoutResult = NonNullable<Awaited<ReturnType<typeof logout>>>
 export type MeResult = NonNullable<Awaited<ReturnType<typeof me>>>
 export type ChangePasswordResult = NonNullable<Awaited<ReturnType<typeof changePassword>>>

@@ -2,6 +2,7 @@
 
 import re
 import time
+from contextvars import ContextVar
 from typing import Any
 
 import structlog
@@ -11,6 +12,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from erp.shared.ids import uuid7
 
 log = structlog.get_logger()
+quiet_requests: ContextVar[bool] = ContextVar("erp_quiet_requests", default=False)
 _RID = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 SLOW_MS = 2000
 
@@ -66,4 +68,5 @@ class RequestMiddleware:
                 "user_id": state.get("user_id"),
                 "company_id": state.get("company_id"),
             }
-            (log.warning if ms > SLOW_MS else log.info)("request", slow=ms > SLOW_MS, **fields)
+            if not quiet_requests.get():  # el seed de la demo (hilo propio) no inunda los logs con ~1500 peticiones
+                (log.warning if ms > SLOW_MS else log.info)("request", slow=ms > SLOW_MS, **fields)

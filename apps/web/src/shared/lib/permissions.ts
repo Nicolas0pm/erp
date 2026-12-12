@@ -6,6 +6,12 @@ export function hasPermission(granted: readonly string[], required: string | rea
   return list.length === 0 ? true : list.some((p) => set.has(p));
 }
 
+/** Acciones de solo lectura (consulta y exportación). El resto (create, edit, approve, cancel...) escribe. */
+const READ_ACTIONS = new Set(['view', 'view_cost', 'export']);
+export function isReadPermission(code: string): boolean {
+  return READ_ACTIONS.has(code.split('.').pop() ?? '');
+}
+
 export function hasAllPermissions(granted: readonly string[], required: readonly string[]): boolean {
   const set = new Set(granted);
   return required.every((p) => set.has(p));

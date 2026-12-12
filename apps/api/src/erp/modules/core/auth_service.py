@@ -4,10 +4,11 @@ import uuid
 from datetime import timedelta
 
 import structlog
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from erp.config import get_settings
+from erp.modules.core.demo import DEMO_COMPANY_TAX_ID, DEMO_EMAIL, is_demo_email
 from erp.modules.core.models import (
     Company,
     Membership,
@@ -79,6 +80,7 @@ def build_me(db: Session, user: User, sess: UserSession, permissions: frozenset[
             idle_expires_at=sess.expires_at,
             expires_at=sess.absolute_expires_at,
         ),
+        is_demo=is_demo_email(user.email),
     )
 
 
@@ -96,6 +98,8 @@ def login(
     user = db.execute(select(User).where(User.email == email).execution_options(skip_tenant=True)).scalar_one_or_none()
 
     ok = verify_password(user.password_hash if user else None, password)  # siempre se paga el coste del hash
+    if is_demo_email(email):
+        ok = False  # el usuario demo solo entra por POST /auth/demo, nunca con contrasena
     locked = user is not None and user.locked_until is not None and user.locked_until > now
     if user is None or not user.is_active or locked or not ok:
         if locked:
@@ -145,6 +149,71 @@ def login(
     return token, build_me(db, user, sess, perms)
 
 
+class DemoNotReady(Exception):
+    """La empresa o el usuario demo aun no existen (el seed sigue en marcha o no se ha ejecutado)."""
+
+
+def login_demo(
+    db: Session, *, ip: str | None, user_agent: str | None, request_id: str | None
+) -> tuple[str, MeOut, int]:
+    """Sesion para el usuario demo sin credenciales (solo si DEMO_ENABLED; lo comprueba el endpoint).
+
+    Devuelve (token, MeOut, max_age en segundos). Caduca a las `demo_session_hours` (absoluta) y solo ve la empresa demo.
+    """
+    s = get_settings()
+    now = utcnow()
+    set_ctx(db, RequestContext(request_id=request_id, ip=ip))
+    user = db.execute(
+        select(User).where(User.email == DEMO_EMAIL, User.is_active.is_(True)).execution_options(skip_tenant=True)
+    ).scalar_one_or_none()
+    company = db.execute(
+        select(Company)
+        .where(Company.tax_id == DEMO_COMPANY_TAX_ID, Company.is_active.is_(True))
+        .execution_options(skip_tenant=True)
+    ).scalar_one_or_none()
+    member = (
+        db.execute(
+            select(Membership)
+            .where(
+                Membership.user_id == user.id,
+                Membership.company_id == company.id,
+                Membership.is_active.is_(True),
+            )
+            .execution_options(skip_tenant=True)
+        ).scalar_one_or_none()
+        if user is not None and company is not None
+        else None
+    )
+    if user is None or company is None or member is None:
+        raise DemoNotReady
+    # Higiene: las sesiones demo caducadas hace mas de un dia no se conservan (el endpoint es publico).
+    db.execute(
+        delete(UserSession)
+        .where(UserSession.user_id == user.id, UserSession.absolute_expires_at < now - timedelta(days=1))
+        .execution_options(synchronize_session=False, skip_tenant=True)
+    )
+    token = new_token()
+    max_age = s.demo_session_hours * 3600
+    absolute = now + timedelta(seconds=max_age)
+    idle = timedelta(minutes=idle_minutes_for(db, company.id))
+    sess = UserSession(
+        token_hash=hash_token(token),
+        user_id=user.id,
+        active_company_id=company.id,
+        created_at=now,
+        last_seen_at=now,
+        expires_at=min(now + idle, absolute),
+        absolute_expires_at=absolute,
+        ip=ip,
+        user_agent=(user_agent or "")[:300] or None,
+    )
+    db.add(sess)
+    db.flush()
+    set_ctx(db, RequestContext(user_id=user.id, company_id=company.id, request_id=request_id, ip=ip))
+    log.info("demo_session_started", ip=ip)  # sin fila de auditoria: el endpoint es publico y no debe llenar la BD
+    return token, build_me(db, user, sess, effective_permissions(db, member.id)), max_age
+
+
 def _register_failure(db: Session, user: User, now: object) -> None:
     s = get_settings()
     from datetime import datetime
@@ -184,6 +253,8 @@ def logout(p: Principal) -> None:
 
 def switch_company(p: Principal, company_id: uuid.UUID) -> MeOut:
     db = p.db
+    if p.is_demo:
+        raise forbidden("DEMO_READ_ONLY", "La demostracion es de solo lectura")
     allowed = {c.id: m for m, c in _active_memberships(db, p.user.id)}
     m = allowed.get(company_id)
     if m is None:
@@ -200,6 +271,8 @@ def switch_company(p: Principal, company_id: uuid.UUID) -> MeOut:
 
 # ------------------------------------------------------------------ contrasenas
 def change_password(p: Principal, current: str, new: str) -> None:
+    if p.is_demo:
+        raise forbidden("DEMO_READ_ONLY", "La demostracion es de solo lectura")
     if not verify_password(p.user.password_hash, current):
         raise unprocessable("current_password", "WRONG_PASSWORD", "La contrasena actual no es correcta")
     validate_password(new, email=p.user.email)
@@ -224,6 +297,8 @@ def reset_url(token: str) -> str:
 
 def forgot_password(db: Session, email: str) -> tuple[str, str] | None:
     """Devuelve (email, enlace) si hay que enviar correo; el endpoint responde 202 en cualquier caso."""
+    if is_demo_email(email):
+        return None
     user = db.execute(
         select(User).where(User.email == email, User.is_active.is_(True)).execution_options(skip_tenant=True)
     ).scalar_one_or_none()

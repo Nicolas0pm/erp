@@ -6,6 +6,8 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { authApi } from '@/api/endpoints';
 import { isApiError } from '@/api/http';
+import { ForbiddenPage } from '@/app/ErrorPages';
+import { useReadOnly } from '@/shared/hooks/useReadOnly';
 import { PageHeader } from '@/shared/components/PageHeader';
 import { PasswordRequirements } from './PasswordFields';
 import { MIN_PASSWORD_LENGTH } from './passwordRules';
@@ -19,11 +21,13 @@ const schema = z
   .refine((v) => v.password === v.repeat, { path: ['repeat'], message: 'validation.passwordMismatch' });
 
 export function ChangePasswordPage() {
+  const readOnly = useReadOnly();
   const { t } = useTranslation('auth');
   const { t: tc } = useTranslation();
   const { control, handleSubmit, reset, setError, formState: { isSubmitting } } = useForm({ resolver: zodResolver(schema), defaultValues: { current: '', password: '', repeat: '' } });
   const pw = useWatch({ control, name: 'password' });
   const msg = (m?: string) => (m ? tc(m) : undefined);
+  if (readOnly) return <ForbiddenPage />;
 
   const onSubmit = handleSubmit(async (v) => {
     try {

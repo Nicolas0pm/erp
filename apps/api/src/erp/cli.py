@@ -46,6 +46,20 @@ def cmd_seed_dev(_: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_seed_demo(_: argparse.Namespace) -> int:
+    """Empresa demo "Vivero Los Andes S.A.S." con historial (idempotente; valido en production, solo DML)."""
+    from erp.seeds.demo import run_seed_demo
+
+    sm = _sessionmaker(direct=True)
+    bind = sm.kw["bind"]
+    result = run_seed_demo(bind)
+    if result is None:
+        print("La empresa demo ya existe (o otro proceso la esta sembrando): sin cambios.")
+        return 0
+    print("Empresa demo creada: " + ", ".join(f"{k}={v}" for k, v in sorted(result.items())))
+    return 0
+
+
 def cmd_sync_reference(_: argparse.Namespace) -> int:
     from erp.seeds.reference import sync_reference_data
 
@@ -128,6 +142,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(prog="erp.cli")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("seed-dev", help="Crea empresas, usuarios y maestros de desarrollo").set_defaults(fn=cmd_seed_dev)
+    sub.add_parser("seed-demo", help="Crea la empresa demo (vivero) con datos ficticios; idempotente").set_defaults(
+        fn=cmd_seed_demo
+    )
     sub.add_parser("sync-reference", help="Sincroniza permisos y monedas").set_defaults(fn=cmd_sync_reference)
     ca = sub.add_parser("create-admin", help="Crea la empresa y el primer administrador (valido en production)")
     ca.add_argument("--email")

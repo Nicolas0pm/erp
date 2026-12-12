@@ -44,6 +44,11 @@ class Settings(BaseSettings):
     password_reset_path: str = "/reset-password"
 
     max_upload_mb: int = 10
+
+    # Modo demostracion (empresa ficticia "Vivero Los Andes" + acceso de solo lectura sin credenciales).
+    demo_enabled: bool = False
+    demo_session_hours: int = Field(2, ge=1, le=24)  # caducidad absoluta de las sesiones demo
+    demo_rate_limit_per_minute: int = Field(10, ge=1)  # POST /auth/demo por IP
     dev_admin_password: str = ""
 
     @field_validator("trusted_proxies", "cors_origins", "allowed_hosts", mode="before")

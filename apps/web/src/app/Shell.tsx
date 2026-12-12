@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import {
   ActionIcon, AppShell, Burger, Button, Collapse, Group, Menu, Select, Text, Tooltip, UnstyledButton, useComputedColorScheme,
   useMantineColorScheme,
@@ -18,8 +18,12 @@ import { useDensity } from './preferences';
 import { useSession } from './session-context';
 import { usePermissions } from '@/shared/hooks/usePermissions';
 import { ErrorBoundary } from '@/shared/components/ErrorBoundary';
+import { DemoBanner } from '@/shared/components/DemoBanner';
 import { OfflineBanner, ServerWakeBanner } from '@/shared/components/Banners';
 import './shell.css';
+
+const HEADER_H = 52;
+const DEMO_BANNER_H = 40;
 
 export function Shell() {
   const { t } = useTranslation();
@@ -36,17 +40,20 @@ export function Shell() {
   useHotkeys([['shift+?', () => setHelpOpen(true)]]);
 
   const sections = buildNavigation(permissions);
-  const multiCompany = me.companies.length > 1;
+  const demo = me.is_demo;
+  const multiCompany = me.companies.length > 1 && !demo;
 
   return (
     <AppShell
-      header={{ height: 52 }}
+      header={{ height: demo ? HEADER_H + DEMO_BANNER_H : HEADER_H }}
       navbar={{ width: 232, breakpoint: 'md', collapsed: { mobile: !navOpen } }}
       padding={0}
+      style={demo ? ({ '--erp-header-h': `${HEADER_H + DEMO_BANNER_H}px` } as CSSProperties) : undefined}
     >
       <a href="#main" className="erp-skip-link">{t('nav.skip')}</a>
       <AppShell.Header component="header" role="banner" className="erp-header">
-        <Group h="100%" px="md" gap="md" wrap="nowrap" justify="space-between">
+        {demo && <DemoBanner height={DEMO_BANNER_H} onExit={() => void logout()} />}
+        <Group h={HEADER_H} px="md" gap="md" wrap="nowrap" justify="space-between">
           <Group gap="sm" wrap="nowrap">
             <Burger opened={navOpen} onClick={() => setNavOpen((o) => !o)} hiddenFrom="md" size="sm" aria-label={t('nav.toggleMenu')} />
             <Text component={Link} to="/" fw={700} fz="lg" style={{ textDecoration: 'none', color: 'var(--erp-primary)' }}>
@@ -93,11 +100,11 @@ export function Shell() {
               </Menu.Target>
               <Menu.Dropdown>
                 <Menu.Label>{me.active_company.name}</Menu.Label>
-                <Menu.Item component={Link} to="/account/password" leftSection={<IconKey size={16} />}>{t('header.changePassword')}</Menu.Item>
+                {!demo && <Menu.Item component={Link} to="/account/password" leftSection={<IconKey size={16} />}>{t('header.changePassword')}</Menu.Item>}
                 <Menu.Item leftSection={<IconKeyboard size={16} />} onClick={() => setHelpOpen(true)}>{t('header.shortcuts')}</Menu.Item>
                 {multiCompany && <Menu.Label>{t('header.sharedCompanyNote')}</Menu.Label>}
                 <Menu.Divider />
-                <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => void logout()}>{t('actions.logout')}</Menu.Item>
+                <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => void logout()}>{demo ? t('header.demoExit') : t('actions.logout')}</Menu.Item>
               </Menu.Dropdown>
             </Menu>
           </Group>

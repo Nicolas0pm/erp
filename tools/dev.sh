@@ -27,6 +27,8 @@ wait_port $PORT_DB
 cd "$API"
 .venv/bin/alembic upgrade head 2>&1 | tail -n 2
 .venv/bin/python -m erp.cli seed-dev
+export DEMO_ENABLED="${DEMO_ENABLED:-true}"   # acceso demo de solo lectura (POST /auth/demo) + empresa "Vivero Los Andes"
+.venv/bin/python -m erp.cli seed-demo >/dev/null 2>&1 || echo "aviso: seed-demo fallo (ver python -m erp.cli seed-demo)" >&2
 (setsid sh -c 'echo $$ >"'$DB'/api.pid"; exec .venv/bin/uvicorn --factory erp.main:create_app --host 127.0.0.1 --port '$PORT_API' --no-proxy-headers' >"$DB/api.log" 2>&1 </dev/null &)
 wait_port $PORT_API
 echo "BD  : postgresql://127.0.0.1:$PORT_DB (datos en tools/dev-db/.pglite-data)"

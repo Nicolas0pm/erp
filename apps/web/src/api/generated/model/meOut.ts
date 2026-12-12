@@ -13,6 +13,7 @@ import type { UserBrief } from './userBrief';
 export interface MeOut {
   active_company: ActiveCompanyOut | null;
   companies: CompanyRef[];
+  is_demo: boolean;
   permissions: string[];
   session: SessionInfo;
   user: UserBrief;

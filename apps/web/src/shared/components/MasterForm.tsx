@@ -12,6 +12,7 @@ import type { z } from 'zod';
 import { isApiError } from '@/api/http';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ConflictDialog, type LocalChange } from './ConflictDialog';
+import { useReadOnly } from '@/shared/hooks/useReadOnly';
 import { ReadOnlyContext } from './formContext';
 
 /** `lines[2].quantity` (API) -> `lines.2.quantity` (react-hook-form). */
@@ -63,10 +64,11 @@ export interface MasterFormProps<TValues extends FieldValues> {
 
 /** Formulario de maestro: RHF + Zod, errores de servidor por campo, Ctrl+S, aviso de cambios y conflicto de versión. */
 export function MasterForm<TValues extends FieldValues>({
-  schema, defaultValues, onSubmit, onCancel, onReload, readOnly = false, layout = 'page', submitLabel, fieldLabels = {},
+  schema, defaultValues, onSubmit, onCancel, onReload, readOnly: readOnlyProp = false, layout = 'page', submitLabel, fieldLabels = {},
   guardUnsaved = layout === 'page', children,
 }: MasterFormProps<TValues>) {
   const { t } = useTranslation();
+  const readOnly = useReadOnly() || readOnlyProp;
   const form = useForm<TValues>({
     resolver: zodResolver(schema as never) as unknown as Resolver<TValues>,
     defaultValues,

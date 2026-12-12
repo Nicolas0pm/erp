@@ -12,7 +12,6 @@ export type {
   CompanyOut,
   CurrencyOut,
   FiscalYearOut,
-  MeOut,
   PartnerContactIn as PartnerContact,
   PartnerIn,
   PartnerListItem,
@@ -38,6 +37,7 @@ export type {
   UserRef,
   WarehouseOut,
 } from './generated/model';
+export type { MeOut } from './generated/model';
 export type { PartnerAddressIn as PartnerAddress } from './generated/model';
 export type { AddressIn } from './generated/model';
 

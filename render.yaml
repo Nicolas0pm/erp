@@ -27,6 +27,9 @@ services:
         value: "false"
       - key: RUN_MIGRATIONS         # el contenedor ejecuta `alembic upgrade head` antes de arrancar
         value: "true"
+      # --- Modo demostracion: empresa ficticia "Vivero Los Andes" + acceso de solo lectura sin credenciales ---
+      - key: DEMO_ENABLED           # se siembra sola al arrancar (una vez; idempotente). `false` = POST /auth/demo responde 404
+        value: "true"
       # --- Secretos (los pegas en el panel; no se guardan en el repo) ---
       - key: SECRET_KEY
         generateValue: true         # Render genera 256 bits aleatorios una sola vez

@@ -50,6 +50,7 @@ cp .env.example .env                                     # ajusta lo que necesit
 | `.venv/bin/mypy src` | Tipos (strict) |
 | `.venv/bin/python -m erp.cli export-openapi -o openapi.json` | Regenera `openapi.json` (un test falla si esta desactualizado) |
 | `.venv/bin/python -m erp.cli create-admin` | Crea la empresa y el primer administrador (valido en `production`; ver docs/09 §9) |
+| `.venv/bin/python -m erp.cli seed-demo` | Crea la empresa demo "Vivero Los Andes S.A.S." con ~6 meses de historial (idempotente, valido en `production`, solo DML). Con `DEMO_ENABLED=true` la API tambien la siembra al arrancar y habilita `POST /auth/demo` (solo lectura, sin credenciales; docs/03 §1.1, docs/09 §9.1) |
 | `.venv/bin/python -m erp.cli sync-reference` | Re-sincroniza permisos y monedas (tambien se hace al arrancar) |
 | `.venv/bin/alembic upgrade head` | Aplica migraciones (usa `DATABASE_URL_DIRECT`, o `DATABASE_URL`) |
 

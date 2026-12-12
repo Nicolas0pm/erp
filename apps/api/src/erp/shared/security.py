@@ -20,6 +20,7 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from erp.config import get_settings
+from erp.modules.core.demo import is_demo_email
 from erp.modules.core.models import (
     Company,
     CompanySettings,
@@ -39,7 +40,10 @@ SESSION_COOKIE = "erp_session"
 CSRF_COOKIE = "erp_csrf"
 CSRF_HEADER = "x-csrf-token"
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 TOUCH_INTERVAL = timedelta(minutes=1)
+# Unica escritura permitida a una sesion demo: cerrar la sesion.
+DEMO_ALLOWED_WRITE_SUFFIXES = ("/auth/logout",)
 
 DbSession = Annotated[Session, Depends(get_db, scope="function")]
 
@@ -65,6 +69,7 @@ class Principal:
     membership_id: uuid.UUID | None
     permissions: frozenset[str]
     db: Session
+    is_demo: bool = False
 
     def has(self, code: str) -> bool:
         return code in self.permissions
@@ -143,6 +148,10 @@ def load_principal(request: Request, db: Session, *, check_csrf: bool = True) ->
         raise unauthorized("SESSION_EXPIRED", "La sesion ha caducado")
     if check_csrf:
         _check_csrf(request, token)
+    is_demo = is_demo_email(user.email)
+    if is_demo and request.method not in SAFE_METHODS and not request.url.path.endswith(DEMO_ALLOWED_WRITE_SUFFIXES):
+        # Defensa en profundidad: aunque el rol demo tuviera un permiso de escritura, ninguna escritura prospera.
+        raise AppError(403, "DEMO_READ_ONLY", "La demostracion es de solo lectura")
 
     company_id = sess.active_company_id
     membership_id: uuid.UUID | None = None
@@ -183,7 +192,7 @@ def load_principal(request: Request, db: Session, *, check_csrf: bool = True) ->
     set_ctx(db, ctx)
     request.state.user_id = str(user.id)
     request.state.company_id = str(company_id) if company_id else None
-    return Principal(user, sess, company_id, membership_id, perms, db)
+    return Principal(user, sess, company_id, membership_id, perms, db, is_demo)
 
 
 def current_principal(request: Request, db: DbSession) -> Principal:

@@ -18,6 +18,7 @@ Este documento es el **contrato de partida**. La fuente ejecutable será el Open
 - **Listados**: aceptan `page` (1 a 100 000; fuera de rango → `422`), `page_size` (≤ 100), `sort`, `q` y los filtros indicados. Respuesta `Page<T>` = `{ items: T[], total: int, page: int, page_size: int }`.
 - **Exportar**: todo listado marcado con 📤 tiene `GET <ruta>/export` (CSV, mismos filtros, permiso `.export`; p. ej. `core.user.export` para `/users`).
 - **Concurrencia**: los `PATCH` y las acciones de estado sobre entidades con `version` exigen `{"version": n}` en el cuerpo → `409 VERSION_CONFLICT` si no coincide.
+- **`403 DEMO_READ_ONLY`**: cualquier escritura de una sesión de demostración (§1.1). El frontend debe tratarlo como un aviso ("la demo es de solo lectura"), no como un fallo.
 - **Errores**: Problem Details (§6.5 de arquitectura). En cada endpoint solo se listan los códigos específicos. Siempre pueden darse 401, 403, 404, 413, 422 y 429 según corresponda.
 - **Tamaño del cuerpo**: máximo 1 MB en JSON y `MAX_UPLOAD_MB` (10 por defecto) en `multipart/form-data`; por encima → `413 PAYLOAD_TOO_LARGE`, antes de autenticar y también sin `Content-Length` (chunked).
 - **Concurrencia en BD**: una actualización que pierde la carrera con otra transacción (`StaleDataError`) devuelve `409 VERSION_CONFLICT`; un interbloqueo o fallo de serialización de PostgreSQL (`40P01`, `40001`) devuelve `409 CONCURRENT_MODIFICATION` con `Retry-After: 1` (el cliente puede reintentar).
@@ -96,6 +97,7 @@ CommercialDocOut = CommercialDocIn & AuditStamp & {
 | Método y ruta | Permiso | Request | Response | Errores específicos |
 |---|---|---|---|---|
 | `POST /auth/login` 🔓 | — | `{ email, password }` | `200 MeOut` + cookies `erp_session`, `erp_csrf` | `401 INVALID_CREDENTIALS` (idéntica para email desconocido, clave errónea y cuenta bloqueada: no se revela el bloqueo; tras 5 fallos la cuenta rechaza el acceso 15 min aunque la clave sea correcta), `429 TOO_MANY_ATTEMPTS`. **Ya no se devuelve `429 ACCOUNT_LOCKED`** |
+| `POST /auth/demo` 🔓 | — | — (sin cuerpo ni CSRF previo) | `200 MeOut` (`is_demo: true`) + cookies `erp_session`, `erp_csrf` | `404 NOT_FOUND` si `DEMO_ENABLED=false`, `503 DEMO_NOT_READY` (la empresa demo aún se está sembrando), `429 TOO_MANY_ATTEMPTS` (límite propio por IP: `DEMO_RATE_LIMIT_PER_MINUTE`, 10) |
 | `POST /auth/logout` | sesión | — | `204` (borra cookies e invalida la sesión) | — |
 | `GET /auth/me` | sesión | — | `200 MeOut` | `401 SESSION_EXPIRED` |
 | `POST /auth/session/company` | sesión | `{ company_id }` | `200 MeOut` | `403 COMPANY_NOT_ALLOWED` |
@@ -110,11 +112,19 @@ MeOut {
                     date_format: string, logo_url: string|null }
   companies: { id, name }[]                 // asignadas; si length==1 la UI oculta el selector
   permissions: string[]                     // efectivos en la empresa activa
+  is_demo: boolean                          // true solo en sesiones de demostración (solo lectura); false en las demás
   session: { idle_timeout_minutes: int,
              idle_expires_at: DateTime,   // caducidad por inactividad (se renueva con cada petición); la UI avisa con esta
              expires_at: DateTime }       // caducidad absoluta (12 h desde el login)
 }
 ```
+
+**Acceso de demostración (solo lectura, sin credenciales).** Con `DEMO_ENABLED=true`, `POST /auth/demo` abre una sesión del usuario de sistema `demo@vivero.invalid` en la empresa ficticia *Vivero Los Andes S.A.S.* (COP, ~6 meses de historia sembrada con la propia API; `erp.cli seed-demo`, o automáticamente al arrancar la API si no existe). La sesión caduca a las `DEMO_SESSION_HOURS` (2 h, absolutas) y devuelve lo mismo que el login (`MeOut` + cookies). Garantías, en capas:
+- **Rol** *Demo (solo lectura)*: todos los permisos `*.view`, `*.export` y `masterdata.product.view_cost` (es una demo: los costes se ven), y **ninguno** de crear/editar/aprobar/anular ni `core.user.*`, `core.role.*` ni `core.audit.*` (nombres y emails de personas, IP y rastro de acciones). Un rol demo sin `core.role.view` oculta *Usuarios* y *Roles* en la UI. Una migración o permiso nuevo de lectura se añade al rol al siguiente arranque (el seed resincroniza el rol).
+- **Guard en servidor**: en una sesión demo cualquier método distinto de `GET/HEAD/OPTIONS` responde `403 DEMO_READ_ONLY` **antes** de comprobar permisos (aunque el rol tuviera el permiso), salvo `POST /auth/logout`. Tampoco puede cambiar de empresa (`POST /auth/session/company`), cambiar contraseña ni pedir restablecimiento.
+- **Sin contraseña**: `POST /auth/login` con el email demo falla siempre (`401 INVALID_CREDENTIALS`); `POST /auth/password/forgot` responde `202` sin generar token. Ningún usuario puede crear ni reasignar ese email (`409 DUPLICATE`).
+- **Aislamiento**: el usuario demo solo es miembro de la empresa demo y ningún usuario real lo es; no aparece en los listados de usuarios de otras empresas y las empresas reales no ven la demo (filtro multiempresa normal).
+- Cada sesión demo se registra en el log (`demo_session_started`) pero no en `audit_log` (endpoint público).
 
 ### 1.2 Usuarios (RF-NUC-002)
 

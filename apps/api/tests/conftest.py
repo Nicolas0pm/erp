@@ -32,6 +32,9 @@ os.environ.setdefault("ENVIRONMENT", "ci")
 os.environ.setdefault("SECRET_KEY", "test-secret-key-0123456789abcdef0123456789abcdef")
 os.environ.setdefault("LOG_LEVEL", "WARNING")
 os.environ.setdefault("RATE_LIMIT_PER_MINUTE", "1000")
+os.environ.setdefault(
+    "DEMO_ENABLED", "false"
+)  # hermetico: el .env de desarrollo lo activa; test_demo.py lo enciende a mano
 # hermetico: un .env local de desarrollo no debe afectar a los tests
 for _k in ("CORS_ORIGINS", "TRUSTED_PROXIES", "SMTP_HOST", "COOKIE_SECURE"):
     os.environ.setdefault(_k, "false" if _k == "COOKIE_SECURE" else "")

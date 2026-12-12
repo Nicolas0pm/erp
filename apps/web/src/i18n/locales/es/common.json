@@ -65,6 +65,7 @@
     "uiCrash": "Se ha producido un error en la pantalla",
     "uiCrashHint": "Recarga la página. Si el problema continúa, avisa al administrador.",
     "codes": {
+      "DEMO_READ_ONLY": "Estás en modo demo: no se pueden guardar cambios",
       "INVOICE_IMMUTABLE": "La factura ya está confirmada y no se puede modificar",
       "QUANTITY_EXCEEDS_RECEIVED": "No se puede facturar más de lo recibido",
       "QUANTITY_EXCEEDS_PENDING": "La cantidad supera lo pendiente",
@@ -254,6 +255,9 @@
     "darkMode": "Cambiar a tema oscuro",
     "userMenu": "Menú de {{name}}",
     "changePassword": "Cambiar contraseña",
+    "demoBanner": "Modo demo · Solo lectura · Los datos son ficticios",
+    "demoExit": "Salir de la demo",
+    "demoLogin": "Iniciar sesión",
     "sharedCompanyNote": "Todas las pestañas comparten la empresa activa"
   },
   "nav": {
